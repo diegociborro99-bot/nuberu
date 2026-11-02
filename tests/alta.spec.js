@@ -62,6 +62,15 @@ test('alta completa, sin scroll ni solapes', async ({ page, modo }) => {
 
   await test.step('temas (máximo 5)', async () => {
     await sinProblemas('temas');
+    // las categorías, en azul claro (la abierta, en azul): no se confunden con los temas que se eligen
+    const c = await page.evaluate(() => {
+      const rgb = el => getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number);
+      return { cat: rgb(document.querySelector('#tabs .tab[aria-selected=false]')), abierta: rgb(document.querySelector('#tabs .tab[aria-selected=true]')),
+        tema: rgb(document.querySelector('#topicGrid .chip.topic[aria-pressed=false]')) };
+    });
+    expect(c.cat, 'categoría ≠ tema').not.toEqual(c.tema);
+    expect(c.cat[2] - c.cat[0], 'categoría azulada').toBeGreaterThanOrEqual(10);
+    expect(c.abierta[2] - c.abierta[0], 'categoría abierta en azul').toBeGreaterThanOrEqual(120);
     const elegir = async n => {
       for (let i = 0; i < n; i++) {
         const c = await page.$('#topicGrid .chip.topic:not(.incl):not([hidden])[aria-pressed=false]');
