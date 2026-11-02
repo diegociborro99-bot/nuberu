@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { componerCorreo, crearEnvio } from '../../server/boletin/correo.mjs';
+import { componerCorreo, componerAcceso, crearEnvio } from '../../server/boletin/correo.mjs';
 
 const base = 'https://nuberu.example.org', t = 'TOKEN123';
 const web = `${base}/?t=${t}`;
@@ -83,4 +83,39 @@ test('sin clave de Resend: el correo se guarda en un buzón local para revisarlo
   assert.ok(ficheros.some(f => f.endsWith('.html')));
   assert.match(readFileSync(path.join(dir, ficheros.find(f => f.endsWith('.html'))), 'utf8'), /Titular 0/);
   rmSync(dir, { recursive: true, force: true });
+});
+
+test('envío con Resend: reintenta 429 y 5xx respetando retry-after; un 4xx no se reintenta', async () => {
+  let n = 0;
+  const fetch = async () => (++n < 3 ? new Response('{}', { status: n === 1 ? 429 : 503, headers: { 'retry-after': '0' } }) : new Response(JSON.stringify({ id: 're_9' })));
+  assert.deepEqual(await crearEnvio({ resendKey: 'k', remitente: 'x', fetch, espera: 1 })(boletin(), sus, enlaces), { ok: true, id: 're_9' });
+  assert.equal(n, 3);
+  let m = 0;
+  const fetch2 = async () => { m++; return new Response(JSON.stringify({ message: 'Invalid to' }), { status: 422 }); };
+  assert.equal((await crearEnvio({ resendKey: 'k', remitente: 'x', fetch: fetch2, espera: 1 })(boletin(), sus, enlaces)).ok, false);
+  assert.equal(m, 1);
+});
+
+test('envío con Resend: los correos salen de uno en uno', async () => {
+  let activos = 0, maximo = 0;
+  const fetch = async () => { activos++; maximo = Math.max(maximo, activos); await new Promise(r => setTimeout(r, 20)); activos--; return new Response(JSON.stringify({ id: 'x' })); };
+  const enviar = crearEnvio({ resendKey: 'k', remitente: 'x', fetch, espera: 1 });
+  await Promise.all([1, 2, 3].map(() => enviar(boletin(), sus, enlaces)));
+  assert.equal(maximo, 1);
+});
+
+test('enlace de acceso: correo breve con el enlace a las preferencias', async () => {
+  const c = componerAcceso(sus, enlaces, {});
+  assert.match(c.asunto, /enlace/i);
+  assert.ok(c.html.includes(enlaces.preferencias.replace(/&/g, '&amp;')));
+  assert.ok(c.texto.includes(enlaces.preferencias));
+  const llamadas = [];
+  const fetch = async (url, op) => { llamadas.push(JSON.parse(op.body)); return new Response(JSON.stringify({ id: 'a1' })); };
+  assert.equal((await crearEnvio({ resendKey: 'k', remitente: 'Nuberu <n@shiftia.es>', fetch }).acceso(sus, enlaces)).ok, true);
+  assert.deepEqual(llamadas[0].to, [sus.email]);
+});
+
+test('plantilla: el aviso de «sin resumir» depende de las noticias, no del modo', () => {
+  const c = componerCorreo(boletin({ modo: 'basico' }), sus, enlaces, {});
+  assert.doesNotMatch(c.html, /no ha podido resumir/);
 });

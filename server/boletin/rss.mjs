@@ -4,7 +4,7 @@ import { textoPlano, entidades, fechaISO, huella, etiqueta, etiquetas } from './
 export { textoPlano };
 const CACHE_MS = 30 * 60 * 1000, CACHE_FALLO_MS = 5 * 60 * 1000, MAX_TEXTO = 6000;
 const UA = 'Mozilla/5.0 (compatible; Nuberu/1.0; boletín para profesionales sanitarios)';
-const cache = new Map();
+const cache = new Map(), enVuelo = new Map();
 
 /** Elementos de un RSS 2.0 o Atom, ya en texto plano y con la información de la fuente. */
 export function analizarFeed(xml, fuente) {
@@ -33,6 +33,13 @@ export function analizarFeed(xml, fuente) {
 export async function leerFeed(fuente, { fetch = globalThis.fetch, silencioso = false } = {}) {
   const clave = `${fuente.id} ${fuente.url}`, c = cache.get(clave);
   if (c && Date.now() - c.t < (c.items.length ? CACHE_MS : CACHE_FALLO_MS)) return c.items;
+  if (enVuelo.has(clave)) return enVuelo.get(clave);
+  const p = descargar(fuente, clave, { fetch, silencioso }).finally(() => enVuelo.delete(clave));
+  enVuelo.set(clave, p);
+  return p;
+}
+
+async function descargar(fuente, clave, { fetch, silencioso }) {
   let items = [];
   try {
     const r = await fetch(fuente.url, { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5' }, signal: AbortSignal.timeout(15_000) });

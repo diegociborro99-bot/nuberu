@@ -18,6 +18,11 @@ export function leerConfig(env = process.env) {
     urlPublica: url.replace(/\/+$/, '') || null,
     remitente: env.NUBERU_REMITENTE || 'Nuberu <nuberu@shiftia.es>',
     resendKey: env.RESEND_API_KEY || null,
-    limites: { altasIP: entero(env.LIMITE_ALTAS_IP, 10), boletinesPersona: entero(env.LIMITE_BOLETINES_PERSONA, 6), boletinesDia: entero(env.LIMITE_BOLETINES_DIA, 300) },
+    // por defecto pensados para una demo con público en la misma wifi (comparten IP)
+    limites: {
+      altasIP: entero(env.LIMITE_ALTAS_IP, 100), altasHora: entero(env.LIMITE_ALTAS_HORA, 300),
+      boletinesPersona: entero(env.LIMITE_BOLETINES_PERSONA, 6), boletinesDia: entero(env.LIMITE_BOLETINES_DIA, 300),
+      trabajosSimultaneos: entero(env.LIMITE_TRABAJOS_SIMULTANEOS, 4), enlacesPersona: 3,
+    },
   };
 }

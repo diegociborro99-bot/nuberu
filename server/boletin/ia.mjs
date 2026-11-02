@@ -75,11 +75,17 @@ export function crearIA({ apiKey = process.env.ANTHROPIC_API_KEY, modelo = proce
   if (!cliente && !apiKey) return null;
   const c = cliente || new Anthropic({ apiKey, timeout: 120_000, maxRetries: 2 });
   async function pedir({ system, user, esquema, esfuerzo, max_tokens }) {
-    const r = await c.beta.messages.parse({
-      model: modelo, max_tokens, betas: BETAS, fallbacks: 'default', system,
-      messages: [{ role: 'user', content: user }],
-      output_config: { effort: esfuerzo, format: betaZodOutputFormat(esquema) },
-    });
+    let r;
+    try {
+      r = await c.beta.messages.parse({
+        model: modelo, max_tokens, betas: BETAS, fallbacks: 'default', system,
+        messages: [{ role: 'user', content: user }],
+        output_config: { effort: esfuerzo, format: betaZodOutputFormat(esquema) },
+      });
+    } catch (e) {
+      if (e instanceof Anthropic.APIError) throw e;   // red, límites, clave…: el error de la API tal cual
+      throw new ErrorIA(`Respuesta de la IA sin el formato esperado (${e.message})`); // JSON truncado o rechazo a medias
+    }
     if (r.stop_reason === 'refusal') throw new ErrorIA(`La IA ha rechazado la petición (${r.stop_details?.category || 'sin categoría'})`);
     if (r.stop_reason === 'max_tokens') throw new ErrorIA('Respuesta de la IA incompleta (max_tokens)');
     if (!r.parsed_output) throw new ErrorIA('Respuesta de la IA sin el formato esperado');

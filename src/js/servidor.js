@@ -1,16 +1,21 @@
 /* Nuberu · modo conectado. Si la página la sirve el servidor de Nuberu (npm start), el alta se guarda,
    el boletín se genera de verdad (PubMed y fuentes fiables + IA) y llega por correo; los botones del correo
-   abren esta página con ?t=…&accion=… y es ella la que aplica el cambio. Abierta como archivo (sin servidor),
+   abren esta página con ?t=…&accion=… y es ella la que aplica el cambio (la baja, con un clic de confirmación).
+   Abierta como archivo (sin servidor),
    la interfaz sigue funcionando como prototipo. El build concatena este archivo después de app.js. */
 const ONLINE = { activo: false, ia: false, correo: false };
 const CLAVE_TOKEN = 'nuberu.t';
 const FRASES = { cola: 'Voy a por tus novedades…', buscando: 'Buscando en PubMed y en fuentes fiables…', eligiendo: 'Eligiendo las mejores para ti…',
   resumiendo: 'Resumiéndolas a tu nivel…', enviando: 'Te lo envío al correo…' };
 const PASOS = ['buscando', 'eligiendo', 'resumiendo', 'enviando'];
-let sondeo = null;
+let sondeo = null, vuelta = 0, cambios = Promise.resolve();
 
+// el token viaja en una cabecera, no en la dirección (así no queda en los registros de los proxies)
 async function api(metodo, ruta, cuerpo) {
-  const op = { method: metodo, headers: cuerpo ? { 'content-type': 'application/json' } : {}, body: cuerpo ? JSON.stringify(cuerpo) : undefined };
+  const headers = {};
+  if (cuerpo) headers['content-type'] = 'application/json';
+  if (S.token) headers['x-nuberu-token'] = S.token;
+  const op = { method: metodo, headers, body: cuerpo ? JSON.stringify(cuerpo) : undefined };
   if (window.AbortSignal && AbortSignal.timeout) op.signal = AbortSignal.timeout(20000);
   let r;
   try { r = await fetch(ruta, op); } catch (e) { throw new Error('No se ha podido conectar con Nuberu. Revisa la conexión.'); }
@@ -21,7 +26,7 @@ async function api(metodo, ruta, cuerpo) {
 // el token va en la sesión del navegador (no en localStorage): en un ordenador compartido no queda guardado
 function guardarToken(t) { try { if (t) sessionStorage.setItem(CLAVE_TOKEN, t); else sessionStorage.removeItem(CLAVE_TOKEN); } catch (e) {} }
 function leerToken() { try { return sessionStorage.getItem(CLAVE_TOKEN); } catch (e) { return null; } }
-function olvidarSesion() { clearTimeout(sondeo); Object.assign(S, { token: null, boletin: null, generando: null, pagina: 0 }); guardarToken(null); }
+function olvidarSesion() { clearTimeout(sondeo); vuelta++; Object.assign(S, { token: null, boletin: null, generando: null, pagina: 0 }); guardarToken(null); }
 function aplicarSuscripcion(s) { Object.assign(S, { email: s.email, prof: s.prof, spec: s.especialidad, topics: [...s.temas], level: s.nivel, subscribed: s.activa, reason: s.motivo }); }
 
 /** Al arrancar: ¿hay servidor? ¿se llega desde un enlace del correo? Devuelve { accion, b } o null (empezar por el alta). */
@@ -37,14 +42,21 @@ async function conectar() {
   if (qs.has('t') || qs.has('accion')) { ['t', 'accion', 'b'].forEach(k => qs.delete(k)); history.replaceState(null, '', location.pathname + (qs.toString() ? `?${qs}` : '') + location.hash); }
   if (!t) return null;
   try {
-    const d = await api('GET', `/api/suscripcion?t=${encodeURIComponent(t)}`);
-    S.token = t; guardarToken(t); aplicarSuscripcion(d.suscripcion); S.boletin = d.boletin;
+    S.token = t;
+    const d = await api('GET', '/api/suscripcion');
+    guardarToken(t); aplicarSuscripcion(d.suscripcion); S.boletin = d.boletin;
     return enlace;
-  } catch (e) { guardarToken(null); return null; }
+  } catch (e) { S.token = null; guardarToken(null); return null; }
 }
 
 function entrarConEnlace({ accion, b }) {
-  if (accion === 'baja') { if (S.subscribed) unsubscribe(); else { go('bye'); say('Ya estabas de baja. Si cambias de idea, aquí me tienes.'); } return; }
+  if (accion === 'baja') {
+    // se pide un clic: los filtros del correo corporativo abren los enlaces (algunos, con JavaScript) y no deben dar de baja a nadie
+    if (!S.subscribed) { go('bye'); say('Ya estabas de baja. Si cambias de idea, aquí me tienes.'); return; }
+    go('prefs'); say('¿Te das de baja? Confírmalo con «Darse de baja».');
+    setTimeout(() => { const b = $('#unsub'); b.classList.remove('llamada'); void b.offsetWidth; b.classList.add('llamada'); }, 700);
+    return;
+  }
   if (!S.subscribed) { go('bye'); say('Ahora mismo no recibes el boletín. ¿Te vuelves a apuntar?'); return; }
   if (accion === 'mas-complejo' || accion === 'mas-sencillo') {
     const d = accion === 'mas-complejo' ? 1 : -1, nl = clamp(S.level + d, 0, 2);
@@ -62,13 +74,15 @@ function entrarConEnlace({ accion, b }) {
 }
 
 /* ---------- guardar cambios en el servidor ---------- */
-function sincronizar(cambios) {
+// los cambios se envían en orden, uno detrás de otro (dos toques rápidos no llegan al revés)
+function enOrden(fn) { cambios = cambios.then(fn).catch(e => toast(e.message)); return cambios; }
+function sincronizar(datos) {
   if (!ONLINE.activo || !S.token) return;
-  api('PATCH', '/api/suscripcion', { t: S.token, ...cambios }).catch(e => toast(e.message));
+  enOrden(() => api('PATCH', '/api/suscripcion', datos));
 }
 function sincronizarEstado(accion, extra) {
   if (!ONLINE.activo || !S.token) return;
-  api('POST', `/api/suscripcion/${accion}`, { t: S.token, ...extra }).catch(e => toast(e.message));
+  enOrden(() => api('POST', `/api/suscripcion/${accion}`, extra || {}));
 }
 
 /* ---------- alta y generación ---------- */
@@ -77,6 +91,7 @@ async function suscribirOnline() {
   btn.disabled = true; buzz(8); say('Un segundo, que te apunto…');
   try {
     const r = await api('POST', '/api/suscripciones', { email: S.email, consentimiento: true, prof: S.prof, especialidad: S.spec, temas: S.topics, nivel: S.level });
+    if (r.existente) { toast(r.mensaje); say('¡Ya nos conocíamos! Te he mandado un enlace a tu correo.'); wink(); buzz(10); return; }
     S.token = r.token; guardarToken(r.token); S.subscribed = true; S.boletin = null;
     buzz([10, 30, 10, 30, 20]);
     if (r.trabajo) { S.generando = { fase: 'cola' }; seguirTrabajo(r.trabajo); }
@@ -94,8 +109,10 @@ function boletinDesfasado() {
 function etiquetaVerBoletin() { $('#toPreview').textContent = ONLINE.activo && boletinDesfasado() ? 'Ver el próximo boletín' : 'Ver el boletín'; }
 
 async function generarSiguiente() {
+  if (S.generando) { go('done'); say('Ya estoy preparándolo…'); return; }
   try {
-    const r = await api('POST', '/api/boletines', { t: S.token });
+    await cambios;
+    const r = await api('POST', '/api/boletines', {});
     S.generando = { fase: 'cola' }; seguirTrabajo(r.trabajo);
     buzz(8); go('done'); say('Te preparo el próximo boletín con tus cambios…');
   } catch (e) { toast(e.message); say('Ahora mismo no puedo prepararlo.'); }
@@ -103,14 +120,17 @@ async function generarSiguiente() {
 
 function seguirTrabajo(id) {
   clearTimeout(sondeo);
+  const mia = ++vuelta, vigente = () => mia === vuelta;
   S.generando = S.generando || { fase: 'cola' }; S.pagina = 0;
   if (S.step === 'done') renderPreview();
-  const limite = Date.now() + 5 * 60e3;
+  const limite = Date.now() + 10 * 60e3;
   const terminar = ok => { S.generando = null; weather(-1); if (S.step === 'done') { renderPreview(); layout(); } if (!ok) { shake(); say('Uy, no he podido preparar el boletín. Prueba otra vez en un momento.'); } };
   const paso = async () => {
+    if (!vigente()) return;
     let d;
-    try { d = await api('GET', `/api/trabajos/${encodeURIComponent(id)}?t=${encodeURIComponent(S.token)}`); }
-    catch (e) { if (e.status === 404 || Date.now() > limite) terminar(false); else sondeo = setTimeout(paso, 1500); return; }
+    try { d = await api('GET', `/api/trabajos/${encodeURIComponent(id)}`); }
+    catch (e) { if (!vigente()) return; if (e.status === 404 || Date.now() > limite) terminar(false); else sondeo = setTimeout(paso, 1500); return; }
+    if (!vigente()) return;
     if (d.estado === 'en-curso') {
       const antes = S.generando && S.generando.fase;
       S.generando = { fase: d.fase, detalle: d.detalle };
@@ -141,7 +161,8 @@ function renderPreviewReal() {
   $('#previewBox .cap').textContent = S.generando ? 'Preparando tu boletín' : 'Tu boletín de esta semana';
   if (S.generando) {
     const i = Math.max(0, PASOS.indexOf(S.generando.fase)), det = S.generando.detalle;
-    const textos = ['Buscando en PubMed y fuentes fiables', 'Eligiendo las mejores para ti', `Resumiendo a nivel ${LEVELS[S.level].n}${det && det.total ? ` · ${det.hechos}/${det.total}` : ''}`, 'Enviándolo a tu correo'];
+    const pos = S.generando.fase === 'cola' && det && det.posicion;
+    const textos = [pos ? `En cola: ${pos === 1 ? 'eres la siguiente persona' : `${pos - 1} por delante`}` : 'Buscando en PubMed y fuentes fiables', 'Eligiendo las mejores para ti', `Resumiendo a nivel ${LEVELS[S.level].n}${det && det.total ? ` · ${det.hechos}/${det.total}` : ''}`, 'Enviándolo a tu correo'];
     sc.innerHTML = `<div class="notch"></div><div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal</b><span>Preparando tu boletín…</span></div></div></div>
       <div class="ml-gen" role="status"><ol>${textos.map((t, k) => `<li class="${k < i ? 'ok' : k === i ? 'on' : ''}"><span class="dot">${k < i ? ICON.check : ''}</span>${esc(t)}</li>`).join('')}</ol>
       <p>Nuberu está leyendo las novedades de esta semana para ti.</p></div>`;
@@ -190,7 +211,7 @@ function abrirNoticia(n) {
 }
 async function abrirPregunta(id) {
   let b = S.boletin;
-  if (id && (!b || b.id !== id) && S.token) { try { b = (await api('GET', `/api/boletines/${encodeURIComponent(id)}?t=${encodeURIComponent(S.token)}`)).boletin; } catch (e) { b = S.boletin; } }
+  if (id && (!b || b.id !== id) && S.token) { try { b = (await api('GET', `/api/boletines/${encodeURIComponent(id)}`)).boletin; } catch (e) { b = S.boletin; } }
   const p = b && b.pregunta; if (!p) { say('Esta semana no hay pregunta relámpago.'); return; }
   const noticia = b.items.find(n => n.id === p.id);
   const sh = $('#notaSheet');

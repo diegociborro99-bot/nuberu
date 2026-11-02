@@ -22,7 +22,8 @@ async function grupo(def, tipo, { catalogo, buscarPubmed, leerFeed, hoy }) {
   const [pubmed, dedicadas, filtradas] = await Promise.all([
     def.pubmed ? buscarPubmed(def.pubmed, { filtro: catalogo.FILTRO_PUBMED, minimo: tipo === 'especialidad' ? 8 : 3, max: max.pubmed }) : [],
     Promise.all((def.dedicadas || []).map(id => leerFeed(fuente(id)))),
-    Promise.all((def.fuentes || []).map(async id => (await leerFeed(fuente(id))).filter(it => palabras.test(`${it.titulo} ${it.resumen.slice(0, 600)} ${it.categorias.join(' ')}`)))),
+    // sin palabras clave no se puede filtrar una fuente general: se omite
+    Promise.all((palabras ? def.fuentes || [] : []).map(async id => (await leerFeed(fuente(id))).filter(it => palabras.test(`${it.titulo} ${it.resumen.slice(0, 600)} ${it.categorias.join(' ')}`)))),
   ]);
   let rss = [];
   for (const dias of VENTANAS) {

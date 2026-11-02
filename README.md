@@ -52,9 +52,11 @@ Para trabajar solo en la interfaz, sin servidor: `npm run dev` (http://localhost
 | `NUBERU_MODELO` | No | Modelo de Claude. Por defecto `claude-opus-5-5` |
 | `NUBERU_ESFUERZO_SELECCION`, `NUBERU_ESFUERZO_RESUMEN` | No | Esfuerzo de razonamiento (`low`, `medium`, `high`…). Por defecto `medium`; `low` es más rápido y barato |
 | `DOMINIOS_EXTRA` | No | Dominios de correo admitidos además de los de `nuberu.config.json`, separados por comas (p. ej. para ensayar con otro correo) |
-| `LIMITE_ALTAS_IP` | No | Altas por conexión y hora (por defecto 10) |
+| `LIMITE_ALTAS_IP` | No | Altas por conexión y hora (por defecto 100: el público en la misma wifi comparte conexión) |
+| `LIMITE_ALTAS_HORA` | No | Tope de altas por hora en toda la demo (por defecto 300) |
 | `LIMITE_BOLETINES_PERSONA` | No | Boletines por persona y hora (por defecto 6) |
 | `LIMITE_BOLETINES_DIA` | No | Tope de boletines al día en toda la demo (por defecto 300), para que nadie dispare el gasto de IA escaneando el QR |
+| `LIMITE_TRABAJOS_SIMULTANEOS` | No | Boletines que se generan a la vez (por defecto 4); los demás esperan en cola y la web muestra su turno |
 | `PORT`, `HOST` | No | Puerto y dirección de escucha (Railway define `PORT` solo) |
 
 ## Publicar online en Railway
@@ -74,6 +76,8 @@ Con la web publicada, el **cartel con QR** de la propia demo rellena solo la dir
 
 - **Date de alta tú** con tu correo del hospital y comprueba que el boletín llega a la bandeja de entrada y no a cuarentena. Si el correo corporativo lo retiene, pide a Sistemas que admita el remitente (`nuberu@shiftia.es`).
 - **Prueba los tres botones** desde el correo y la baja con su anulación.
+- **Si repites el alta con el mismo correo**, no entra en la cuenta: Nuberu manda a ese correo un enlace para entrar en las preferencias. Para enseñar el alta desde cero, usa otro correo del hospital (o añade un dominio de ensayo con `DOMINIOS_EXTRA`).
+- **Mira el límite diario de envíos de tu plan de Resend** si esperas que se apunte mucha gente.
 - **Ten preparado el plan B**: `dist/index.html` en el portátil funciona sin conexión.
 - **Forzar el tema** para el proyector: añade `?dia` o `?noche` a la dirección. Si el texto se ve pequeño, amplía con Ctrl + (la página se reajusta sola).
 
@@ -108,7 +112,9 @@ tests/                  pruebas unitarias (node:test) y de extremo a extremo (Pl
 - **Solo lo que dice la fuente.** El resumen se basa únicamente en el texto de la fuente. El texto se trata como material, no como instrucciones. Nuberu informa, no prescribe.
 - **Cada resumen se genera una vez** por artículo y nivel, aunque salga en muchos boletines.
 - **Datos mínimos.** A la IA solo le llegan la especialidad, los temas, el nivel y los textos de las fuentes; nunca el correo de nadie. El correo solo lo conocen el servidor y el proveedor de envío.
-- **Botones seguros.** Los correos corporativos abren todos los enlaces para analizarlos («Vínculos seguros»). Por eso los botones del correo no cambian nada al abrirse: llevan a la web, que es la que aplica el cambio. La baja en un clic del gestor de correo usa la cabecera estándar `List-Unsubscribe` (RFC 8058).
+- **Botones seguros.** Los correos corporativos abren todos los enlaces para analizarlos («Vínculos seguros»). Por eso los botones del correo no cambian nada en el servidor al abrirse: llevan a la web, que es la que aplica el cambio, y la baja se confirma con un clic. La baja en un clic del gestor de correo usa la cabecera estándar `List-Unsubscribe` (RFC 8058).
+- **Tu cuenta es tuya.** Darse de alta con un correo que ya está suscrito no da acceso a nada: se envía a ese correo un enlace para entrar. Fuera de los enlaces del correo, el token viaja en una cabecera, no en la dirección.
+- **Preparado para mucha gente a la vez.** Las búsquedas idénticas se comparten, los boletines se generan en cola (la web muestra el turno), los correos salen de uno en uno con reintentos, y hay límites por conexión, por persona y por día.
 - **Transparencia sobre la IA.** Cada boletín indica que los resúmenes se generan con IA (art. 50 del Reglamento europeo de IA).
 
 ## Fuentes

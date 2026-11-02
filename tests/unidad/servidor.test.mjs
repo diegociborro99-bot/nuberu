@@ -10,7 +10,7 @@ import { crearAlmacen } from '../../server/almacen.mjs';
 import { leerConfig } from '../../server/config.mjs';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-'));
-const enviados = [];
+const enviados = [], accesos = [];
 let generados = 0, servidor, base, almacen;
 const config = leerConfig({ DATA_DIR: dir, LIMITE_BOLETINES_PERSONA: '3', LIMITE_BOLETINES_DIA: '50', LIMITE_ALTAS_IP: '50' });
 
@@ -22,6 +22,7 @@ before(async () => {
     config, almacen, ia: null,
     crearBoletin: async (sus, { progreso }) => { progreso('buscando'); await new Promise(r => setTimeout(r, 30)); progreso('listo'); return boletinFalso(sus); },
     enviarBoletin: async (boletin, sus, enlaces) => { enviados.push({ boletin, para: sus.email, enlaces }); return { ok: true, simulado: true }; },
+    enviarAcceso: async (sus, enlaces) => { accesos.push({ para: sus.email, enlaces }); return { ok: true }; },
     pagina: () => '<!doctype html><title>Nuberu</title>',
   });
   servidor = http.createServer(app).listen(0);
@@ -89,11 +90,17 @@ test('el trabajo de otra persona no se puede consultar', async () => {
   await esperarTrabajo(r.datos.trabajo, r.datos.token);
 });
 
-test('alta repetida con el mismo correo: actualiza preferencias y conserva el token', async () => {
+test('alta repetida con un correo ya suscrito: no da el token ni cambia nada; envía un enlace de acceso a ese correo', async () => {
+  const antes = (await pedir(`/api/suscripcion?t=${token}`)).datos.suscripcion;
   const r = await pedir('/api/suscripciones', { metodo: 'POST', cuerpo: { ...ALTA, nivel: 2 } });
-  assert.equal(r.datos.token, token);
-  assert.equal(r.datos.suscripcion.nivel, 2);
-  await esperarTrabajo(r.datos.trabajo, token);
+  assert.equal(r.status, 202);
+  assert.equal(r.datos.token, undefined);
+  assert.equal(r.datos.existente, true);
+  assert.match(r.datos.mensaje, /enlace/);
+  assert.deepEqual((await pedir(`/api/suscripcion?t=${token}`)).datos.suscripcion, antes, 'nada ha cambiado');
+  assert.equal(accesos.length, 1);
+  assert.equal(accesos[0].para, 'nombre.apellido@hospitaldejove.com');
+  assert.match(accesos[0].enlaces.web, new RegExp(`/\\?t=${token}$`));
 });
 
 test('preferencias: cambiar nivel y especialidad (quita temas que ya cubre)', async () => {
@@ -136,7 +143,8 @@ test('token desconocido: 404', async () => {
 });
 
 test('límite de boletines por persona y hora', async () => {
-  // ya lleva 2 generados con este correo (alta + alta repetida); el límite es 3
+  await (async () => { const r = await pedir('/api/boletines', { metodo: 'POST', cuerpo: { t: token } }); await esperarTrabajo(r.datos.trabajo, token); })();
+  // ya lleva 2 generados con este correo (alta + uno más); el límite es 3
   const r1 = await pedir('/api/boletines', { metodo: 'POST', cuerpo: { t: token } });
   assert.equal(r1.status, 202);
   await esperarTrabajo(r1.datos.trabajo, token);

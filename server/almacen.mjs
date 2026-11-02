@@ -27,13 +27,14 @@ export function crearAlmacen(ruta) {
 
   let temporizador = null, cola = Promise.resolve();
   const guardarYa = () => {
-    clearTimeout(temporizador);
+    clearTimeout(temporizador); temporizador = null;
     const json = JSON.stringify(datos), tmp = `${ruta}.tmp`;
     cola = cola.then(async () => { await mkdir(path.dirname(ruta), { recursive: true }); await writeFile(tmp, json); await rename(tmp, ruta); })
       .catch(e => console.error(`No se ha podido guardar el almacén: ${e.message}`));
     return cola;
   };
-  const guardar = () => { clearTimeout(temporizador); temporizador = setTimeout(guardarYa, 200); };
+  // como mucho una escritura cada 200 ms, y siempre en los 200 ms siguientes a un cambio (aunque no paren de llegar)
+  const guardar = () => { temporizador ||= setTimeout(() => { temporizador = null; guardarYa(); }, 200); };
 
   return {
     porToken: t => porToken.get(t) || null,

@@ -16,7 +16,7 @@ import { TEMAS as CATEGORIA } from '../server/datos.mjs';
 const DIAS = 30, MIN_PUBMED = 5, MIN_TEMA = 3, PAUSA_NCBI = 350;
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const DESDE = Date.now() - DIAS * 864e5;
-const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 const dia = t => t ? new Date(t).toISOString().slice(0, 10) : '—';
 const col = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s.padEnd(n); };
@@ -59,14 +59,18 @@ async function descargar(url) {
   try { return new TextDecoder(cs).decode(bytes); } catch { return new TextDecoder().decode(bytes); }
 }
 
-async function leerCanal(id) {
+async function leerCanal(id, intento = 0) {
   const f = FUENTES[id];
   try {
-    const todas = leerNovedades(await descargar(f.url));
+    const xml = await descargar(f.url);
+    // Algunos sitios devuelven a veces una página HTML (desafío anti-bots) en lugar del canal
+    if (!/<(rss|feed|rdf:RDF)\b/i.test(xml.slice(0, 3000))) throw new Error(/<html/i.test(xml.slice(0, 500)) ? 'devuelve HTML, no RSS/Atom (¿desafío anti-bots?)' : 'no es RSS/Atom');
+    const todas = leerNovedades(xml);
     const novedades = todas.filter(it => !(f.excluir && f.excluir.test(`${it.titulo} ${it.categorias.join(' ')}`)));
     const fechas = novedades.map(it => it.fecha).filter(Boolean).sort((a, b) => b - a);
     return { id, novedades, total: todas.length, excluidas: todas.length - novedades.length, recientes: fechas.filter(t => t >= DESDE).length, ultima: fechas[0], primera: fechas.at(-1), sinFecha: novedades.length - fechas.length };
   } catch (e) {
+    if (!intento) { await dormir(3000); return leerCanal(id, 1); } // un reintento: los fallos pasajeros no son problemas
     return { id, error: e.cause?.code || e.message, novedades: [] };
   }
 }

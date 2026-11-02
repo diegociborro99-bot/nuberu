@@ -516,3 +516,5 @@ button.ml-quiz{width:100%;border:0;text-align:left;cursor:pointer}
 .opc.ok{border-color:#1E9E5A;background:rgba(30,158,90,.12)}
 .opc.ko{border-color:var(--red);background:var(--red-bg)}
 .explica{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--ink)}
+.btn.llamada{animation:llamada 1.4s var(--ease) 2}
+@keyframes llamada{0%,100%{box-shadow:0 0 0 0 rgba(192,38,38,0)}50%{box-shadow:0 0 0 7px rgba(192,38,38,.25)}}

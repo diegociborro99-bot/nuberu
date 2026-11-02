@@ -89,14 +89,31 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#screen .news').first()).toContainText('nivel Tormenta', { timeout: 20_000 });
   });
 
-  await test.step('baja desde el correo y anulación', async () => {
+  await test.step('baja desde el correo: pide confirmarla con un clic (los escáneres de correo no dan de baja) y se puede anular', async () => {
     await page.goto(enlace(txt, 'Darte de baja')); await esperar(1500);
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'prefs');
+    await expect(page.locator('#bubbleText')).toContainText('baja');
+    expect((await suscripcion()).activa, 'abrir el enlace no da de baja').toBe(true);
+    await page.click('#unsub'); await esperar(1300);
     await expect(page.locator('#app')).toHaveAttribute('data-step', 'bye');
     await expect.poll(async () => (await suscripcion()).activa).toBe(false);
     await sinProblemas('baja desde el correo');
     await page.click('#undo'); await esperar(1200);
     await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
     await expect.poll(async () => (await suscripcion()).activa).toBe(true);
+  });
+
+  await test.step('alta con un correo ya suscrito: no entra en la cuenta; se envía un enlace a ese correo', async () => {
+    await page.click('#restart'); await esperar(1300);
+    await page.fill('#email', correo); await page.click('#consentWrap .box');
+    await page.click('#p-email button[type=submit]'); await esperar(1300);
+    await page.fill('#q', 'cardio'); await page.press('#q', 'Enter'); await esperar(1500);
+    await page.click('#toLevel'); await esperar(1300);
+    await page.click('#subscribe'); await esperar(800);
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'level');
+    await expect(page.locator('#toastText')).toContainText('enlace');
+    await expect.poll(() => { try { return ultimoCorreo(correo).includes('Asunto: Tu enlace para entrar en Nuberu'); } catch { return false; } }).toBe(true);
+    expect((await suscripcion()).especialidad, 'no ha cambiado nada').not.toBe('Cardiología');
   });
 
   expect(errores, 'errores en la consola').toEqual([]);

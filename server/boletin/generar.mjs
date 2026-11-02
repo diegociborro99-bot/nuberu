@@ -63,10 +63,11 @@ export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () =>
   const candidatos = await reunirCandidatos({ especialidad, temas }, fuentes);
   progreso('eligiendo');
   const cupos = ajustarCupos(calcularCupos(temas), candidatos);
-  let propuesta = null, modo = 'basico';
+  const modo = ia ? 'ia' : 'basico';
+  let propuesta = null;
   if (ia) {
-    try { propuesta = await ia.seleccionar({ especialidad, prof, temas, nivel, cupos, candidatos }); modo = 'ia'; }
-    catch (e) { registro.warn(`IA (selección) no disponible, plan B: ${e.message}`); }
+    try { propuesta = await ia.seleccionar({ especialidad, prof, temas, nivel, cupos, candidatos }); }
+    catch (e) { registro.warn(`IA (selección) no disponible; elige el código y la IA sigue resumiendo: ${e.message}`); }
   }
   const { seleccion, pregunta } = validarSeleccion(propuesta, candidatos, cupos);
   let hechos = 0;
@@ -88,7 +89,7 @@ export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () =>
   progreso('listo');
   return {
     id: randomUUID(), creado: new Date().toISOString(), especialidad, prof, temas: [...temas], nivel,
-    items, pregunta: modo === 'ia' ? pregunta : null, modo, modelo: modo === 'ia' ? ia.modelo : null,
+    items, pregunta: propuesta ? pregunta : null, modo, modelo: ia ? ia.modelo : null,
     fuentes: [...new Set(items.map(i => i.fuente.replace(/^PubMed · .*/, 'PubMed')))],
   };
 }

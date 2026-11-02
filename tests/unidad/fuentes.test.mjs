@@ -124,3 +124,23 @@ test('leerFeed: una fuente caída devuelve lista vacía', async () => {
   const fetch = async () => new Response('no', { status: 503 });
   assert.deepEqual(await leerFeed({ id: 'caida', nombre: 'X', url: 'https://x.invalid/feed', idioma: 'es', clase: 'medio', tipo: 'Noticia' }, { fetch, silencioso: true }), []);
 });
+
+test('PubMed: consultas idénticas a la vez comparten una sola búsqueda (público escaneando el QR)', async () => {
+  let esearch = 0;
+  const fetch = async url => {
+    if (url.includes('esearch.fcgi')) { esearch++; await new Promise(r => setTimeout(r, 30)); return new Response(JSON.stringify({ esearchresult: { idlist: ['42959843', '42947076', '42943500', '42963217', '1', '2', '3', '4'] } })); }
+    return new Response(fx('pubmed-efetch.xml'));
+  };
+  const r = await Promise.all(Array.from({ length: 5 }, () => buscarPubmed('simultanea[tiab]', { filtro: 'hasabstract', minimo: 3, fetch, intervalo: 0 })));
+  assert.ok(r.every(x => x.length === 4));
+  assert.equal(esearch, 2, 'una búsqueda (prioritaria + general), no cinco');
+});
+
+test('leerFeed: lecturas simultáneas de la misma fuente comparten una sola descarga', async () => {
+  let n = 0;
+  const fetch = async () => { n++; await new Promise(r => setTimeout(r, 30)); return new Response(fx('rss-elpais.xml')); };
+  const f = { id: 'simultanea', nombre: 'El País', url: 'https://x/simultanea', idioma: 'es', clase: 'medio', tipo: 'Noticia' };
+  const r = await Promise.all(Array.from({ length: 5 }, () => leerFeed(f, { fetch })));
+  assert.ok(r.every(x => x.length === 3));
+  assert.equal(n, 1);
+});

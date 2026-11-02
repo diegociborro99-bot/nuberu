@@ -7,7 +7,7 @@ const PRIORIDAD = '(practice guideline[pt] OR guideline[pt] OR systematic review
 // NCBI admite 3 peticiones por segundo sin clave y 10 con clave
 const INTERVALO = process.env.NCBI_API_KEY ? 110 : 350;
 const CACHE_MS = 60 * 60 * 1000;
-const cache = new Map();
+const cache = new Map(), enVuelo = new Map();
 
 const MESES = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 function fechaDe(bloque) {
@@ -83,6 +83,14 @@ export async function buscarPubmed(q, { filtro, dias = [7, 30, 90], minimo = 5, 
   const clave = JSON.stringify([q, filtro, dias, minimo, max]);
   const c = cache.get(clave);
   if (c && Date.now() - c.t < CACHE_MS) return c.arts;
+  // consultas idénticas a la vez (mucha gente con la misma especialidad) comparten la misma búsqueda
+  if (enVuelo.has(clave)) return enVuelo.get(clave);
+  const p = buscar(q, clave, { filtro, dias, minimo, max, fetch, intervalo, espera429, silencioso }).finally(() => enVuelo.delete(clave));
+  enVuelo.set(clave, p);
+  return p;
+}
+
+async function buscar(q, clave, { filtro, dias, minimo, max, fetch, intervalo, espera429, silencioso }) {
   try {
     const termino = `(${q}) AND ${filtro}`;
     const buscar = async (term, d, n) => (await (await pedir(fetch, 'esearch.fcgi', { retmode: 'json', sort: 'relevance', retmax: n, datetype: 'edat', reldate: d, term }, intervalo, espera429)).json()).esearchresult?.idlist || [];

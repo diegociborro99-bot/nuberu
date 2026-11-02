@@ -24,10 +24,12 @@ else {
 
 const html = await build({ silencioso: true });
 const almacen = crearAlmacen(path.join(config.dataDir, 'nuberu.json'));
+const enviarBoletin = crearEnvio({ resendKey: pruebas ? null : config.resendKey, remitente: config.remitente, buzon: path.join(config.dataDir, 'correos'), hospital: config.hospital });
+if (!config.urlPublica && !pruebas) console.warn('Aviso: sin NUBERU_URL, los correos solo se envían si la página se abre desde localhost o la red local.');
 const app = crearApp({
   config, almacen, ia,
   crearBoletin: (sus, { progreso }) => generarBoletin(sus, { ia, fuentes, cache: almacen.resumenes, progreso }),
-  enviarBoletin: crearEnvio({ resendKey: pruebas ? null : config.resendKey, remitente: config.remitente, buzon: path.join(config.dataDir, 'correos'), hospital: config.hospital }),
+  enviarBoletin, enviarAcceso: enviarBoletin.acceso,
   pagina: () => html,
   png: readFileSync(path.join(RAIZ, 'src', 'assets', 'nuberu-correo.png')),
 });

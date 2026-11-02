@@ -59,6 +59,12 @@ test('candidatos: la misma noticia llegada por dos fuentes (PubMed y RSS de la r
   assert.deepEqual(c.especialidad.map(a => a.id), ['pubmed:900']);
 });
 
+test('candidatos: una fuente sin palabras clave en el catálogo no rompe el boletín', async () => {
+  const cat = { ...CATALOGO, ESPECIALIDADES: { Urología: { pubmed: 'urology[tiab]', fuentes: ['prensa'] } } };
+  const c = await reunirCandidatos({ especialidad: 'Urología', temas: [] }, { ...fuentes, catalogo: cat });
+  assert.ok(c.especialidad.length >= 12);
+});
+
 // ---------- IA ----------
 function clienteFalso(respuestas) {
   const llamadas = [];
@@ -91,6 +97,8 @@ test('IA: Claude Opus 5.5, respaldo automático, salida estructurada y texto de 
 });
 
 test('IA: un rechazo o una respuesta sin formato es un error (lo recoge el plan B)', async () => {
+  const ia0 = crearIA({ cliente: clienteFalso(() => new Error('Failed to parse structured output: Unexpected end of JSON input')) });
+  await assert.rejects(ia0.resumir(art('pubmed:1'), 1), /formato/i);
   const ia1 = crearIA({ cliente: clienteFalso(() => ({ stop_reason: 'refusal', stop_details: { category: 'bio' }, parsed_output: null, content: [] })) });
   await assert.rejects(ia1.resumir(art('pubmed:1'), 1), /rechaz/i);
   const ia2 = crearIA({ cliente: clienteFalso(() => ({ stop_reason: 'end_turn', parsed_output: null, content: [] })) });
@@ -157,14 +165,17 @@ test('generar: cada resumen se genera una sola vez por artículo y nivel', async
   assert.equal(ia.resumidos.length, 2 * n, 'otro nivel, resúmenes nuevos');
 });
 
-test('plan B: sin IA o si la IA cae, el boletín sale con los textos reales sin resumir', async () => {
-  for (const ia of [null, iaFalsa({ fallaSeleccion: true })]) {
-    const b = await generarBoletin(SUS, { ia, fuentes, cache: cacheMem() });
-    assert.equal(b.items.length, 10);
-    assert.equal(b.modo, 'basico');
-    assert.equal(b.pregunta, null);
-    assert.ok(b.items.every(i => i.sinIA && i.titular && i.resumen.length > 10));
-  }
+test('plan B: sin IA, el boletín sale con los textos reales sin resumir', async () => {
+  const b0 = await generarBoletin(SUS, { ia: null, fuentes, cache: cacheMem() });
+  assert.equal(b0.items.length, 10);
+  assert.equal(b0.modo, 'basico');
+  assert.equal(b0.pregunta, null);
+  assert.ok(b0.items.every(i => i.sinIA && i.titular && i.resumen.length > 10));
+  // si solo falla la elección, el código elige y la IA sigue resumiendo
+  const b1 = await generarBoletin(SUS, { ia: iaFalsa({ fallaSeleccion: true }), fuentes, cache: cacheMem() });
+  assert.equal(b1.items.length, 10);
+  assert.equal(b1.pregunta, null);
+  assert.ok(b1.items.every(i => !i.sinIA && i.titular.startsWith('Titular')));
   const b = await generarBoletin(SUS, { ia: iaFalsa({ fallaResumen: true }), fuentes, cache: cacheMem() });
   assert.equal(b.modo, 'ia'); assert.ok(b.items.every(i => i.sinIA), 'si falla el resumen, texto de la fuente');
 });
