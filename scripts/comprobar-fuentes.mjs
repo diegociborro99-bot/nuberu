@@ -3,8 +3,9 @@
 //  · cada canal RSS/Atom: novedades, fecha más reciente y días que cubre;
 //  · PubMed: resultados de los últimos 30 días de cada especialidad y tema (máx. 3 peticiones por segundo);
 //  · cada tema (y especialidad): candidatos de los últimos 30 días en sus canales dedicados y filtrados;
-//  · cada tema: al menos 2 fuentes independientes con candidatos (editores distintos, o PubMed y un editor),
-//    para que un canal bloqueado nunca deje un tema vacío.
+//  · fuentes independientes con candidatos (editores distintos; PubMed cuenta como una): cada especialidad,
+//    PubMed y al menos otra; cada tema, al menos 3. Así un canal bloqueado nunca deja nada vacío.
+// Como el motor, las novedades sin fecha cuentan como recientes; un canal es viejo si lo último tiene más de 60 días.
 // Termina con código 1 si hay problemas. No se ejecuta en CI.
 // Uso: node scripts/comprobar-fuentes.mjs [texto] [--detalle] [--sin-pubmed]
 //   texto         solo las especialidades y temas cuyo nombre lo contenga (sin tildes ni mayúsculas)
@@ -15,7 +16,7 @@
 import { FILTRO_PUBMED, FUENTES, ESPECIALIDADES, TEMAS } from '../server/boletin/catalogo.mjs';
 import { TEMAS as CATEGORIA } from '../server/datos.mjs';
 
-const DIAS = 30, MIN_PUBMED = 5, MIN_TEMA = 3, MIN_EDITORES = 2, PAUSA_NCBI = 350;
+const DIAS = 30, VIEJO = 60, MIN_PUBMED = 5, MIN_TEMA = 3, MIN_EDITORES = { especialidad: 2, tema: 3 }, PAUSA_NCBI = 350;
 // El mismo agente, honesto, que usa el servidor (server/boletin/rss.mjs). Un canal que lo rechace (403/429) no está disponible.
 const UA = 'Mozilla/5.0 (compatible; Nuberu/1.0; boletín para profesionales sanitarios)';
 const DESDE = Date.now() - DIAS * 864e5;
@@ -45,11 +46,19 @@ const etiqueta = (b, ...ts) => {
 };
 const enlace = b => etiqueta(b, 'link') || b.match(/<link\b[^>]*rel="alternate"[^>]*href="([^"]+)"/i)?.[1] || b.match(/<link\b[^>]*href="([^"]+)"/i)?.[1] || etiqueta(b, 'guid', 'id');
 
+const MESES = { enero: 'Jan', febrero: 'Feb', marzo: 'Mar', abril: 'Apr', mayo: 'May', junio: 'Jun', julio: 'Jul', agosto: 'Aug', septiembre: 'Sep', setiembre: 'Sep', octubre: 'Oct', noviembre: 'Nov', diciembre: 'Dec' };
+function leerFecha(s) {
+  if (!s) return null;
+  let t = Date.parse(s);
+  if (Number.isNaN(t)) t = Date.parse(s.replace(/\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo),?/gi, '').replace(/\bde\b/gi, ' ').replace(/[a-záéíóú]+/gi, m => MESES[m.toLowerCase()] || m));
+  return Number.isNaN(t) ? null : t;
+}
+
 function leerNovedades(xml) {
   return [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(([, , b]) => {
-    const fecha = Date.parse(etiqueta(b, 'pubDate', 'dc:date', 'published', 'updated'));
+    const fecha = leerFecha(etiqueta(b, 'pubDate', 'dc:date', 'published', 'updated'));
     const categorias = [...b.matchAll(/<category\b([^>]*?)(?:\/>|>([\s\S]*?)<\/category>)/gi)].map(m => plano(m[2] || m[1].match(/term="([^"]*)"/)?.[1])).filter(Boolean);
-    return { titulo: etiqueta(b, 'title'), resumen: etiqueta(b, 'description', 'summary', 'content:encoded', 'content'), categorias, enlace: enlace(b), fecha: Number.isNaN(fecha) ? null : fecha };
+    return { titulo: etiqueta(b, 'title'), resumen: etiqueta(b, 'description', 'summary', 'content:encoded', 'content'), categorias, enlace: enlace(b), fecha };
   }).filter(it => it.titulo);
 }
 
@@ -71,7 +80,9 @@ async function leerCanal(id, intento = 0) {
     const todas = leerNovedades(xml);
     const novedades = todas.filter(it => !(f.excluir && f.excluir.test(`${it.titulo} ${it.categorias.join(' ')}`)));
     const fechas = novedades.map(it => it.fecha).filter(Boolean).sort((a, b) => b - a);
-    return { id, novedades, total: todas.length, excluidas: todas.length - novedades.length, recientes: fechas.filter(t => t >= DESDE).length, ultima: fechas[0], primera: fechas.at(-1), sinFecha: novedades.length - fechas.length };
+    const cabecera = xml.slice(0, Math.max(0, xml.search(/<(item|entry)\b/i)));
+    const delCanal = leerFecha(etiqueta(cabecera, 'lastBuildDate', 'pubDate', 'updated', 'dc:date'));
+    return { id, novedades, total: todas.length, excluidas: todas.length - novedades.length, recientes: fechas.filter(t => t >= DESDE).length, ultima: fechas[0] || delCanal, primera: fechas.at(-1), sinFecha: novedades.length - fechas.length };
   } catch (e) {
     if (!intento) { await dormir(3000); return leerCanal(id, 1); } // un reintento: los fallos pasajeros no son problemas
     return { id, error: e.cause?.code || e.message, novedades: [] };
@@ -115,7 +126,7 @@ async function contarPubmed(q) {
 function candidatos(def, canales) {
   const vistos = new Set(), lista = [];
   const meter = (id, it) => { const k = it.enlace || it.titulo; if (!vistos.has(k)) { vistos.add(k); lista.push({ id, ...it }); } };
-  const reciente = it => it.fecha && it.fecha >= DESDE;
+  const reciente = it => !it.fecha || it.fecha >= DESDE; // el motor da por recientes las que no tienen fecha
   for (const id of def.dedicadas || []) for (const it of canales[id].novedades) if (reciente(it)) meter(id, it);
   for (const id of def.fuentes || []) for (const it of canales[id].novedades) {
     if (reciente(it) && def.palabras.test(`${it.titulo} ${it.resumen.slice(0, 600)} ${it.categorias.join(' ')}`)) meter(id, it);
@@ -123,7 +134,11 @@ function candidatos(def, canales) {
   return lista;
 }
 
-const editor = id => new URL(FUENTES[id].url).hostname.replace(/^(www|feeds|wwwnc)\./, '');
+const editor = id => {
+  const p = new URL(FUENTES[id].url).hostname.split('.');
+  return p.slice(/^(co|com|org|gob|gov|ac)$/.test(p.at(-2)) && p.at(-1).length === 2 ? -3 : -2).join('.');
+};
+const contarEditores = (rss, conPubmed) => new Set(rss.map(it => editor(it.id))).size + (conPubmed ? 1 : 0);
 
 // ── Comprobación ───────────────────────────────────────────────────────────────────────────────────────
 const problemas = [], avisos = [];
@@ -137,12 +152,13 @@ console.log(`\nCANALES (últimos ${DIAS} días)\n${col('canal', 22)}${der('noved
 for (const id of ids) {
   const c = canales[id];
   if (c.error) { console.log(`${col(id, 22)}${der('—', 10)}${der('—', 10)}${der('—', 12)}${der('—', 6)}  ERROR ${c.error}`); problemas.push(`Canal ${id}: no responde (${c.error})`); continue; }
-  const cubre = c.ultima ? Math.round((c.ultima - c.primera) / 864e5) : '—';
-  const notas = [c.excluidas && `${c.excluidas} excluidas`, c.sinFecha && `${c.sinFecha} sin fecha`].filter(Boolean).join(', ');
+  const cubre = c.primera ? Math.round((c.ultima - c.primera) / 864e5) : '—';
+  const notas = [c.excluidas && `${c.excluidas} excluidas`, c.sinFecha && `${c.sinFecha} sin fecha${c.primera ? '' : ' (fecha del canal)'}`].filter(Boolean).join(', ');
   console.log(`${col(id, 22)}${der(c.novedades.length, 10)}${der(c.recientes, 10)}${der(dia(c.ultima), 12)}${der(cubre, 6)}  ${notas}`);
   if (!c.novedades.length) problemas.push(`Canal ${id}: sin novedades`);
-  else if (!c.recientes) problemas.push(`Canal ${id}: nada en los últimos ${DIAS} días (última: ${dia(c.ultima)})`);
-  else if (c.recientes < 3) avisos.push(`Canal ${id}: solo ${c.recientes} novedades en los últimos ${DIAS} días`);
+  else if (!c.ultima) avisos.push(`Canal ${id}: ni las novedades ni el canal tienen fecha; no se puede comprobar que esté al día`);
+  else if (c.ultima < Date.now() - VIEJO * 864e5) problemas.push(`Canal ${id}: viejo, lo último es del ${dia(c.ultima)}`);
+  else if (c.recientes < 3 && !c.sinFecha) avisos.push(`Canal ${id}: solo ${c.recientes} novedades en los últimos ${DIAS} días`);
 }
 
 const pubmed = {};
@@ -159,11 +175,13 @@ if (!sinPubmed) {
 const pm = n => sinPubmed ? '—' : pubmed[n] ? pubmed[n].n : '—';
 
 if (especialidades.length) {
-  console.log(`\nESPECIALIDADES (últimos ${DIAS} días)\n${col('especialidad', 48)}${der('pubmed', 8)}${der('canales', 9)}`);
+  console.log(`\nESPECIALIDADES (últimos ${DIAS} días; «editores»: fuentes independientes con candidatos, PubMed incluido)\n${col('especialidad', 48)}${der('pubmed', 8)}${der('canales', 9)}${der('editores', 10)}`);
   for (const [n, d] of especialidades) {
     const rss = candidatos(d, canales);
-    console.log(`${col(n, 48)}${der(pm(n), 8)}${der(rss.length, 9)}`);
+    const editores = contarEditores(rss, sinPubmed || pubmed[n]?.n > 0);
+    console.log(`${col(n, 48)}${der(pm(n), 8)}${der(rss.length, 9)}${der(editores, 10)}`);
     if (!sinPubmed && pubmed[n].n < MIN_PUBMED) problemas.push(`Especialidad «${n}»: ${pubmed[n].n} resultados en PubMed en ${DIAS} días (mínimo ${MIN_PUBMED})`);
+    if (editores < MIN_EDITORES.especialidad) problemas.push(`Especialidad «${n}»: solo ${editores} fuente(s) independiente(s) con candidatos (mínimo ${MIN_EDITORES.especialidad}: PubMed y otra)`);
   }
 }
 
@@ -174,11 +192,11 @@ if (temas.length) {
     const porCanal = Object.entries(rss.reduce((a, it) => ({ ...a, [it.id]: (a[it.id] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([id, k]) => `${id} ${k}`).join(', ');
     const total = (pubmed[n]?.n || 0) + rss.length;
     // Sin consultar PubMed se da por buena la consulta (cuenta como fuente)
-    const editores = new Set(rss.map(it => editor(it.id))).size + (d.pubmed && (sinPubmed || pubmed[n]?.n > 0) ? 1 : 0);
+    const editores = contarEditores(rss, d.pubmed && (sinPubmed || pubmed[n]?.n > 0));
     console.log(`${col(n, 36)}${der(d.pubmed ? pm(n) : '·', 8)}${der(rss.length, 9)}${der(sinPubmed && d.pubmed ? '—' : total, 8)}${der(editores, 10)}  ${porCanal}`);
     if (detalle) for (const it of rss.slice(0, 15)) console.log(`      ${dia(it.fecha)} ${col(it.id, 18)} ${it.titulo.slice(0, 110)}`);
     if (!(sinPubmed && d.pubmed) && total < MIN_TEMA) problemas.push(`Tema «${n}»: ${total} candidatos en ${DIAS} días (mínimo ${MIN_TEMA})`);
-    if (editores < MIN_EDITORES) problemas.push(`Tema «${n}»: solo ${editores} fuente(s) independiente(s) con candidatos (mínimo ${MIN_EDITORES}); si cae, el tema se queda vacío`);
+    if (editores < MIN_EDITORES.tema) problemas.push(`Tema «${n}»: solo ${editores} fuente(s) independiente(s) con candidatos (mínimo ${MIN_EDITORES.tema})`);
     // Los temas personales deberían alimentarse sobre todo de medios y divulgación, no solo de PubMed
     if (['bienestar', 'ocio'].includes(CATEGORIA.get(n)) && rss.length < MIN_TEMA) avisos.push(`Tema «${n}»: solo ${rss.length} candidatos en canales (depende de PubMed)`);
   }

@@ -38,7 +38,9 @@ test('ESPECIALIDADES: las 82 de datos.js, sin sobrantes, con consulta PubMed', (
     assert.ok(typeof e.pubmed === 'string' && e.pubmed.trim(), `${n}: pubmed vacío`);
     assert.doesNotMatch(e.pubmed, FECHAS, `${n}: la consulta no lleva fechas`);
     ids(n, e.fuentes);
+    if ('dedicadas' in e) ids(n, e.dedicadas); // revistas de la especialidad (opcional)
     palabras(n, e);
+    for (const k of Object.keys(e)) assert.ok(['pubmed', 'fuentes', 'dedicadas', 'palabras'].includes(k), `${n}: clave desconocida «${k}»`);
   }
 });
 
@@ -54,6 +56,7 @@ test('TEMAS: los 60 de datos.js, sin sobrantes, cada uno con alguna fuente', () 
     ids(n, t.dedicadas);
     palabras(n, t);
     assert.ok(t.pubmed || t.fuentes.length || t.dedicadas.length, `${n}: sin ninguna fuente`);
+    for (const k of Object.keys(t)) assert.ok(['pubmed', 'fuentes', 'dedicadas', 'palabras'].includes(k), `${n}: clave desconocida «${k}»`);
   }
 });
 
