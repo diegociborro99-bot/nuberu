@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analizarPubmed, tipoPorPublicacion, buscarPubmed } from '../../server/boletin/pubmed.mjs';
 import { analizarFeed, leerFeed, textoPlano } from '../../server/boletin/rss.mjs';
+import { fechaISO } from '../../server/boletin/texto.mjs';
 
 const fx = n => readFileSync(new URL(`../fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -143,4 +144,23 @@ test('leerFeed: lecturas simultáneas de la misma fuente comparten una sola desc
   const r = await Promise.all(Array.from({ length: 5 }, () => leerFeed(f, { fetch })));
   assert.ok(r.every(x => x.length === 3));
   assert.equal(n, 1);
+});
+
+test('fechas: los formatos de las fuentes, con la fecha tal como la escribe la fuente', () => {
+  assert.equal(fechaISO('Mon, 02 Nov 2026 00:00:00 +0100'), '2026-11-02', 'RFC 822 sin desfase por zona horaria');
+  assert.equal(fechaISO('2026-10-20T00:45:38-07:00'), '2026-10-20', 'ISO sin desfase');
+  assert.equal(fechaISO('Thu, 22 Oct 2026 12:58:19 EDT'), '2026-10-22');
+  assert.equal(fechaISO('30 octubre 2026 00:00:00 +0200'), '2026-10-30', 'Revista Española de Cardiología');
+  assert.equal(fechaISO('Lunes, 2 de noviembre de 2026'), '2026-11-02');
+  assert.equal(fechaISO('02-11-2026 22:10'), '2026-11-02', 'RTPA: día-mes-año');
+  assert.equal(fechaISO('25/12/2026'), '2026-12-25');
+  assert.equal(fechaISO('2026-11'), '2026-11-01', 'The Lancet: año-mes');
+  assert.equal(fechaISO('31-02-2026'), null, 'fecha imposible');
+  assert.equal(fechaISO('no es una fecha'), null);
+});
+
+test('RTPA: noticias con fecha día-mes-año', () => {
+  const xml = '<rss><channel><item><title><![CDATA[El HUCA estrena un quirófano]]></title><link>https://www.rtpa.es/noticias-asturias:1.html</link><description><![CDATA[Asturias]]></description><pubDate>02-11-2026 22:10</pubDate></item></channel></rss>';
+  const [it] = analizarFeed(xml, { id: 'rtpa', nombre: 'RTPA', idioma: 'es', clase: 'medio', tipo: 'Noticia' });
+  assert.equal(it.fecha, '2026-11-02');
 });

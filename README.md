@@ -8,10 +8,10 @@ Este repositorio contiene la **demo que funciona de verdad**: la interfaz de alt
 
 ## Qué hace la demo
 
-1. **Te das de alta** con el correo corporativo, la especialidad, hasta 5 temas y el nivel (Orbayu, Chaparrón o Tormenta).
+1. **Te das de alta** con el correo corporativo, la especialidad, hasta 5 temas y el nivel (Orbayu, Chaparrón o Tormenta). El primer boletín se ve al momento en la web; por correo llega antes un enlace para **confirmar la dirección** y, al confirmarla, el boletín.
 2. **Nuberu busca** en PubMed, organismos oficiales, revistas médicas, prensa sanitaria y, para los temas no laborales, medios de referencia (ver [Fuentes](#fuentes)).
 3. **Filtra y resume**: la IA elige 10 noticias respetando la regla del 50 % (5 de la especialidad y 5 repartidas entre tus temas; sin temas, las 10 de la especialidad) y las resume en español al nivel elegido, solo con lo que dice la fuente.
-4. **Te llega el boletín** al correo (y lo ves al momento en el móvil de la vista previa): con la pregunta relámpago, los botones **Más complejo**, **Más sencillo** y **Añadir tema**, y la baja en un clic.
+4. **Te llega el boletín** al correo (y lo ves al momento en el móvil de la vista previa): con la pregunta relámpago, los botones **Más complejo**, **Más sencillo** y **Añadir tema**, y la baja en un clic. Cada semana que lo abres ganas una **estrella** (la insignia naranja de la nube); solo la ves tú.
 5. **Tú decides**: los botones del correo cambian tus preferencias de verdad. En la web, **Ver el próximo boletín** genera la siguiente entrega con los cambios, para enseñar en directo cómo se adapta.
 
 Mientras se genera, la nube cuenta en qué paso va (buscando, eligiendo, resumiendo, enviando). Lo que más tarda es la IA: cuenta con alrededor de un minuto.
@@ -51,6 +51,7 @@ Para trabajar solo en la interfaz, sin servidor: `npm run dev` (http://localhost
 | `NCBI_API_KEY`, `NCBI_EMAIL` | Recomendadas | Clave gratuita de NCBI: sube el límite de PubMed de 3 a 10 peticiones por segundo |
 | `NUBERU_MODELO` | No | Modelo de Claude. Por defecto `claude-opus-5-5` |
 | `NUBERU_ESFUERZO_SELECCION`, `NUBERU_ESFUERZO_RESUMEN` | No | Esfuerzo de razonamiento (`low`, `medium`, `high`…). Por defecto `medium`; `low` es más rápido y barato |
+| `CONFIRMAR_CORREO` | No | `0` desactiva la confirmación del correo (el boletín sale por correo nada más darse de alta). Por defecto se pide confirmar |
 | `DOMINIOS_EXTRA` | No | Dominios de correo admitidos además de los de `nuberu.config.json`, separados por comas (p. ej. para ensayar con otro correo) |
 | `LIMITE_ALTAS_IP` | No | Altas por conexión y hora (por defecto 100: el público en la misma wifi comparte conexión) |
 | `LIMITE_ALTAS_HORA` | No | Tope de altas por hora en toda la demo (por defecto 300) |
@@ -74,7 +75,7 @@ Con la web publicada, el **cartel con QR** de la propia demo rellena solo la dir
 
 ### Antes de la demo
 
-- **Date de alta tú** con tu correo del hospital y comprueba que el boletín llega a la bandeja de entrada y no a cuarentena. Si el correo corporativo lo retiene, pide a Sistemas que admita el remitente (`nuberu@shiftia.es`).
+- **Date de alta tú** con tu correo del hospital: primero llega «Confirma tu correo» y, al confirmar, el boletín. Comprueba que los dos llegan a la bandeja de entrada y no a cuarentena; si el correo corporativo los retiene, pide a Sistemas que admita el remitente (`nuberu@shiftia.es`). Si en la demo no quieres depender de ese primer correo, `CONFIRMAR_CORREO=0`.
 - **Prueba los tres botones** desde el correo y la baja con su anulación.
 - **Si repites el alta con el mismo correo**, no entra en la cuenta: Nuberu manda a ese correo un enlace para entrar en las preferencias. Para enseñar el alta desde cero, usa otro correo del hospital (o añade un dominio de ensayo con `DOMINIOS_EXTRA`).
 - **Mira el límite diario de envíos de tu plan de Resend** si esperas que se apunte mucha gente.
@@ -112,6 +113,8 @@ tests/                  pruebas unitarias (node:test) y de extremo a extremo (Pl
 - **Solo lo que dice la fuente.** El resumen se basa únicamente en el texto de la fuente. El texto se trata como material, no como instrucciones. Nuberu informa, no prescribe.
 - **Cada resumen se genera una vez** por artículo y nivel, aunque salga en muchos boletines.
 - **Datos mínimos.** A la IA solo le llegan la especialidad, los temas, el nivel y los textos de las fuentes; nunca el correo de nadie. El correo solo lo conocen el servidor y el proveedor de envío.
+- **Doble opt-in.** Sin confirmar la dirección no sale ningún boletín por correo: quien escriba un correo ajeno solo consigue que a esa persona le llegue un «Confirma tu correo».
+- **La estrella, solo para ti.** Se anota la semana en que se abre el boletín (al cargar sus imágenes o al verlo en la web) para dar la estrella; nunca se usa para evaluar a nadie.
 - **Botones seguros.** Los correos corporativos abren todos los enlaces para analizarlos («Vínculos seguros»). Por eso los botones del correo no cambian nada en el servidor al abrirse: llevan a la web, que es la que aplica el cambio, y la baja se confirma con un clic. La baja en un clic del gestor de correo usa la cabecera estándar `List-Unsubscribe` (RFC 8058).
 - **Tu cuenta es tuya.** Darse de alta con un correo que ya está suscrito no da acceso a nada: se envía a ese correo un enlace para entrar. Fuera de los enlaces del correo, el token viaja en una cabecera, no en la dirección.
 - **Preparado para mucha gente a la vez.** Las búsquedas idénticas se comparten, los boletines se generan en cola (la web muestra el turno), los correos salen de uno en uno con reintentos, y hay límites por conexión, por persona y por día.
@@ -125,7 +128,9 @@ El catálogo (`server/boletin/catalogo.mjs`) asigna a cada una de las 82 especia
 - **Organismos oficiales:** AEMPS, EMA, ECDC, CDC (*Emerging Infectious Diseases*), OMS y BOE.
 - **Revistas médicas:** *NEJM*, *The Lancet*, *JAMA*, *The BMJ* y *Nature Medicine*.
 - **Prensa sanitaria y divulgación:** Diario Médico, Redacción Médica, EFE Salud, The Conversation, Scientific American y Xataka Ciencia.
-- **Temas no laborales y Asturias:** El País (Ciencia, Salud y bienestar, Cultura, Babelia, Cine, Televisión, El Viajero y El Comidista), Fotogramas, Xataka, Genbeta, Fundéu, OCU y El Comercio.
+- **Temas no laborales y Asturias:** El País (Ciencia, Salud y bienestar, Cultura, Babelia, Cine, Televisión, El Viajero y El Comidista), Fotogramas, Xataka, Genbeta, Fundéu, OCU, El Comercio, Europa Press Asturias y RTPA.
+
+En total, 112 fuentes: el resto (FDA, MHRA, las revistas de especialidad de las familias Lancet y BMJ, revistas de enfermería y españolas, STAT, la BBC, The Guardian…) está en el catálogo.
 
 Para comprobar que todas las fuentes responden y que cada búsqueda devuelve novedades recientes:
 
@@ -163,8 +168,7 @@ Con Claude Opus 5.5 ($4 por millón de tokens de entrada y $20 por millón de sa
 Demo para presentar el proyecto. Antes de un piloto real:
 
 - **Protección de datos:** el texto es orientativo y hay que validarlo con el Delegado de Protección de Datos del centro, junto con la base jurídica, los encargados del tratamiento (proveedor de IA y de correo), la ubicación de los datos y el plazo de conservación.
-- **Confirmación por correo:** el alta aún no pide confirmar la dirección (doble opt-in).
-- **Envío programado** cada lunes, **revisión humana** de los resúmenes, **estrella** por abrir el boletín y **estadísticas** del piloto: pendientes.
+- **Envío programado** cada lunes, **revisión humana** de los resúmenes y **estadísticas** del piloto: pendientes.
 - **Almacén:** un archivo JSON es suficiente para la demo; para el piloto, una base de datos.
 
 La configuración de ejemplo corresponde a la Fundación Hospital de Jove (Gijón), donde se propone el piloto.

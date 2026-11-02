@@ -120,6 +120,7 @@ export const FUENTES = {
   el_comercio_gijon: { nombre: 'El Comercio · Gijón', url: 'https://www.elcomercio.es/rss/2.0/?section=/gijon', idioma: 'es', clase: 'medio', tipo: 'Noticia' },
   el_comercio_rutas: { nombre: 'El Comercio · Rutas por Asturias', url: 'https://www.elcomercio.es/rss/2.0/?section=/rutas-senderismo-por-asturias', idioma: 'es', clase: 'medio', tipo: 'Ruta' },
   europapress_asturias: { nombre: 'Europa Press · Asturias', url: 'https://www.europapress.es/rss/rss.aspx?ch=294', idioma: 'es', clase: 'medio', tipo: 'Noticia' },
+  rtpa: { nombre: 'RTPA', url: 'https://www.rtpa.es/rss', idioma: 'es', clase: 'medio', tipo: 'Noticia' },   // radiotelevisión pública asturiana (fechas día-mes-año)
   el_comercio_viajes: { nombre: 'El Comercio · Escapadas y viajes', url: 'https://www.elcomercio.es/rss/2.0/?section=/planes/viajes', idioma: 'es', clase: 'medio', tipo: 'Viajes' },
   el_comercio_recetas: { nombre: 'El Comercio · Recetas', url: 'https://www.elcomercio.es/rss/2.0/?section=/gastronomia/recetas', idioma: 'es', clase: 'medio', tipo: 'Receta' },
   elpais_salud: { nombre: 'El País · Salud y bienestar', url: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/salud-y-bienestar/portada', idioma: 'es', clase: 'medio', tipo: 'Reportaje' },
@@ -517,7 +518,7 @@ export const TEMAS = {
   'Empleo y oposiciones': { pubmed: null,
     fuentes: ['boe_oposiciones', ...PRENSA, ...ENF_PRENSA, 'el_comercio', 'el_comercio_asturias', 'el_comercio_gijon', 'europapress_asturias'], dedicadas: [], palabras: ambos(EMPLEO, SANITARIO) },
   'Sanidad en Asturias': { pubmed: null,
-    fuentes: ['el_comercio', 'el_comercio_salud', 'el_comercio_asturias', 'el_comercio_gijon', 'europapress_asturias', ...PRENSA, ...ENF_PRENSA], dedicadas: [],
+    fuentes: ['el_comercio', 'el_comercio_salud', 'el_comercio_asturias', 'el_comercio_gijon', 'europapress_asturias', 'rtpa', ...PRENSA, ...ENF_PRENSA], dedicadas: [],
     palabras: ambos(ASTURIAS, /salud|sanitari|sanidad|hospital|m[eé]dic|enfermer|paciente|\bSESPA\b|\bHUCA\b|urgencias|centros? de salud|quir[oó]f|listas? de espera|vacun|c[aá]ncer|cirug|ambulancia|farmac|ictus|psiqui|\bUCI\b|atenci[oó]n primaria|cribado|epidemi|gripe|covid/) },
 
   // Bienestar (temas personales: más medios y divulgación que PubMed)

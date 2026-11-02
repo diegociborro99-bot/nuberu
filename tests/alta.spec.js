@@ -71,6 +71,9 @@ test('alta completa, sin scroll ni solapes', async ({ page, modo }) => {
     expect(c.cat, 'categoría ≠ tema').not.toEqual(c.tema);
     expect(c.cat[2] - c.cat[0], 'categoría azulada').toBeGreaterThanOrEqual(10);
     expect(c.abierta[2] - c.abierta[0], 'categoría abierta en azul').toBeGreaterThanOrEqual(120);
+    // todas las categorías con su nombre a la vista (también en móviles pequeños, no solo el icono)
+    const sinNombre = await page.$$eval('#tabs .tab', ts => ts.filter(t => !t.innerText.trim()).map(t => t.getAttribute('aria-label')));
+    expect(sinNombre, 'pestañas sin nombre visible').toEqual([]);
     const elegir = async n => {
       for (let i = 0; i < n; i++) {
         const c = await page.$('#topicGrid .chip.topic:not(.incl):not([hidden])[aria-pressed=false]');

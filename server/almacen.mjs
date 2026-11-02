@@ -48,6 +48,9 @@ export function crearAlmacen(ruta) {
       guardar();
     },
     boletin: id => datos.boletines[id] || null,
+    /** Anota que se abrió el boletín esa semana (la estrella). Devuelve las estrellas: semanas distintas con apertura. */
+    registrarApertura(s, semana) { s.semanas ||= []; if (!s.semanas.includes(semana)) { s.semanas.push(semana); guardar(); } return s.semanas.length; },
+    marcarEnviado(id) { if (datos.boletines[id]) { datos.boletines[id].enviado = true; guardar(); } },
     resumenes: {
       get: k => datos.resumenes[k] || null,
       set: (k, v) => { datos.resumenes[k] = v; recortar(datos.resumenes, MAX_RESUMENES); guardar(); },

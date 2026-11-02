@@ -23,6 +23,7 @@ function fechas(creado) {
 export function componerCorreo(b, sus, enlaces, { hospital = '' } = {}) {
   const n = b.items.length, nEsp = b.items.filter(i => i.grupo === 'especialidad').length, esp = corto(b.especialidad);
   const { saludo, dia, semana } = fechas(b.creado);
+  const estrellas = (sus.semanas || []).length;   // la insignia naranja: una por cada semana que se abre el boletín
   const novedades = `${n} ${n === 1 ? 'novedad' : 'novedades'}`;
   const reparto = nEsp === n ? ` de ${esp}` : `: ${nEsp} de ${esp} y ${n - nEsp} de tus temas`;
   const asunto = `Nuberu · ${novedades} de ${esp}${nEsp < n ? ' y tus temas' : ''}`;
@@ -54,7 +55,7 @@ ${a(enlaces.pregunta, 'Responder', `display:inline-block;padding:9px 16px;border
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
 <tr><td style="padding:0 0 14px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td style="padding-right:10px"><img src="${esc(enlaces.base)}/correo/nuberu.png" width="48" height="42" alt="Nuberu" style="display:block;border:0"></td>
-<td><div style="color:${C.cabecera};font:700 18px ${TITULO}">Nuberu semanal</div><div style="color:${C.gris};font:12px ${FUENTE}">Semana ${semana} · ${esc(dia)}</div></td></tr></table></td></tr>
+<td><div style="color:${C.cabecera};font:700 18px ${TITULO}">Nuberu semanal${estrellas ? ` <span title="Una estrella por cada semana que abres tu boletín" style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:${C.naranja};color:#ffffff;font:700 12px ${TITULO};vertical-align:middle">★ ${estrellas}</span>` : ''}</div><div style="color:${C.gris};font:12px ${FUENTE}">Semana ${semana} · ${esc(dia)}</div></td></tr></table></td></tr>
 <tr><td style="padding:0 0 12px"><div style="padding:14px 16px;border-radius:14px;background:${C.boton};color:#ffffff;font:15px/1.5 ${FUENTE}">${saludo} Esta semana te traigo <b>${novedades}</b>${esc(reparto)}.</div></td></tr>
 <tr><td style="padding:0 0 14px">${etiqueta(`Nivel: ${NIVELES[b.nivel]}`, false)} ${b.temas.map(t => etiqueta(t, true)).join(' ')}</td></tr>
 ${b.items.length && b.items.every(i => i.sinIA) ? `<tr><td style="padding:0 0 12px;color:${C.gris};font:13px/1.5 ${FUENTE}">Esta semana la IA no ha podido resumir: te dejo los textos de las fuentes sin resumir, cada uno con su enlace.</td></tr>` : ''}
@@ -68,9 +69,9 @@ ${boton(enlaces.masComplejo, '↑ Más complejo', C.boton)}${boton(enlaces.masSe
 Resúmenes generados con inteligencia artificial a partir de las fuentes enlazadas. Nuberu informa, no prescribe: no sustituye a los protocolos del hospital ni a tu juicio clínico.<br>
 ${a(enlaces.preferencias, 'Preferencias', 'color:#0B63C9')} · ${a(enlaces.baja, 'Darte de baja', 'color:#0B63C9')}<br>
 Recibes este correo porque te diste de alta con ${esc(sus.email)}.<br>Proyecto Nuberu · Piloto${hospital ? ` · ${esc(hospital)}` : ''}
-</td></tr></table></td></tr></table></body></html>`;
+</td></tr></table>${urlSegura(enlaces.apertura) ? `<img src="${esc(enlaces.apertura)}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">` : ''}</td></tr></table></body></html>`;
 
-  const texto = [`NUBERU SEMANAL · Semana ${semana} · ${dia}`, '', `${saludo} Esta semana te traigo ${novedades}${reparto}. Nivel: ${NIVELES[b.nivel]}.`, '',
+  const texto = [`NUBERU SEMANAL · Semana ${semana} · ${dia}${estrellas ? ` · ★ ${estrellas}` : ''}`, '', `${saludo} Esta semana te traigo ${novedades}${reparto}. Nivel: ${NIVELES[b.nivel]}.`, '',
     ...b.items.map(i => `• [${i.etiqueta} · ${i.tipo} · ${i.fuente}] ${i.titular}\n  ${i.resumen}${urlSegura(i.url) ? `\n  Fuente: ${i.url}` : ''}\n`),
     ...(b.pregunta ? [`⚡ Pregunta relámpago: ${b.pregunta.enunciado}`, `  Responder: ${enlaces.pregunta}`, ''] : []),
     `Más complejo: ${enlaces.masComplejo}`, `Más sencillo: ${enlaces.masSencillo}`, `Añadir tema: ${enlaces.anadirTema}`, '',
@@ -93,6 +94,22 @@ export function componerAcceso(sus, enlaces, { hospital = '' } = {}) {
 <div style="margin-top:16px;color:${C.gris};font:12px/1.5 ${FUENTE}">Si no has sido tú, ignora este correo: no ha cambiado nada.${hospital ? `<br>Proyecto Nuberu · Piloto · ${esc(hospital)}` : ''}</div>
 </td></tr></table></td></tr></table></body></html>`;
   const texto = `¡Hola de nuevo!\n\nAlguien (seguramente tú) ha intentado darse de alta en Nuberu con ${sus.email}, que ya está suscrito.\nEntra en tus preferencias: ${enlaces.preferencias}\n\nSi no has sido tú, ignora este correo: no ha cambiado nada.`;
+  return { asunto, html, texto };
+}
+
+/** Correo de confirmación del alta (doble opt-in): sin confirmar, el boletín no sale por correo. */
+export function componerConfirmacion(sus, enlaces, { hospital = '' } = {}) {
+  const asunto = 'Confirma tu correo para recibir Nuberu';
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(asunto)}</title></head>
+<body style="margin:0;padding:0;background:${C.fondo}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.fondo}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid ${C.linea};border-radius:16px"><tr><td style="padding:22px 22px 18px">
+<img src="${esc(enlaces.base)}/correo/nuberu.png" width="48" height="42" alt="Nuberu" style="display:block;border:0;margin-bottom:10px">
+<div style="color:${C.cabecera};font:700 18px ${TITULO}">¡Un último paso!</div>
+<div style="margin:8px 0 16px;color:${C.tinta};font:14px/1.55 ${FUENTE}">Confirma que ${esc(sus.email)} es tu correo y te mando ahora tu primer boletín de Nuberu. Después, uno cada lunes a primera hora.</div>
+<a href="${esc(enlaces.confirmar)}" target="_blank" style="display:inline-block;padding:11px 18px;border-radius:12px;background:${C.boton};color:#ffffff;font:600 14px ${TITULO};text-decoration:none">Confirmar mi correo</a>
+<div style="margin-top:16px;color:${C.gris};font:12px/1.5 ${FUENTE}">Si no te has dado de alta, ignora este correo: no recibirás nada más.${hospital ? `<br>Proyecto Nuberu · Piloto · ${esc(hospital)}` : ''}</div>
+</td></tr></table></td></tr></table></body></html>`;
+  const texto = `¡Un último paso!\n\nConfirma que ${sus.email} es tu correo y te mando ahora tu primer boletín de Nuberu. Después, uno cada lunes a primera hora.\nConfirmar: ${enlaces.confirmar}\n\nSi no te has dado de alta, ignora este correo: no recibirás nada más.`;
   return { asunto, html, texto };
 }
 
@@ -136,6 +153,7 @@ export function crearEnvio({ resendKey, remitente, buzon, hospital, fetch = glob
   const enviar = (para, c, idem, nombre) => (resendKey ? enSerie(() => mandar(para, c, idem)) : guardarEnBuzon(nombre, para, c));
 
   const boletin = async (b, sus, enlaces) => enviar(sus.email, componerCorreo(b, sus, enlaces, { hospital }), `boletin-${b.id}`, b.id);
+  boletin.confirmacion = async (sus, enlaces) => enviar(sus.email, componerConfirmacion(sus, enlaces, { hospital }), `confirmar-${sus.id}-${Date.now()}`, `confirmar-${sus.id || 'x'}`);
   boletin.acceso = async (sus, enlaces) => enviar(sus.email, componerAcceso(sus, enlaces, { hospital }), `acceso-${sus.id}-${Date.now()}`, `acceso-${sus.id || 'x'}`);
   return boletin;
 }

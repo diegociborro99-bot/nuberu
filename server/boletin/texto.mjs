@@ -28,10 +28,29 @@ export function textoPlano(s = '') {
   return entidades(t).replace(/\s+/g, ' ').trim();
 }
 
-/** Fecha ISO (AAAA-MM-DD) desde RFC 822, ISO u otras formas que entienda Date; null si no es válida. */
+const MESES = { jan: 1, ene: 1, feb: 2, mar: 3, apr: 4, abr: 4, may: 5, jun: 6, jul: 7, aug: 8, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dec: 12, dic: 12 };
+const dosCifras = n => String(n).padStart(2, '0');
+function fechaValida(y, m, d) {
+  const f = new Date(Date.UTC(y, m - 1, d));
+  return f.getUTCFullYear() === y && f.getUTCMonth() === m - 1 && f.getUTCDate() === d ? `${y}-${dosCifras(m)}-${dosCifras(d)}` : null;
+}
+
+/**
+ * Fecha AAAA-MM-DD tal como la escribe la fuente (sin pasarla a UTC, que la movería un día):
+ * ISO («2026-10-20T00:45-07:00», «2026-11»), día-mes-año («02-11-2026 22:10», «25/12/2026»),
+ * RFC 822 y fechas con el mes en inglés o en español («02 Nov 2026», «30 octubre 2026», «2 de noviembre de 2026»).
+ */
 export function fechaISO(s) {
   if (!s) return null;
-  const d = new Date(String(s).trim());
+  const t = String(s).trim();
+  let m;
+  if ((m = t.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/))) return fechaValida(+m[1], +m[2], +(m[3] || 1));
+  if ((m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/))) return fechaValida(+m[3], +m[2], +m[1]);
+  if ((m = t.match(/(\d{1,2})\s+(?:de\s+)?([A-Za-zÁÉÍÓÚáéíóú]+)\.?\s+(?:de\s+)?(\d{4})/))) {
+    const mes = MESES[m[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().slice(0, 3)];
+    if (mes) return fechaValida(+m[3], mes, +m[1]);
+  }
+  const d = new Date(t);
   return Number.isNaN(+d) ? null : d.toISOString().slice(0, 10);
 }
 
