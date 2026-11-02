@@ -2,7 +2,9 @@
 // Comprueba, con red, que el catálogo del boletín (server/boletin/catalogo.mjs) devuelve contenido reciente:
 //  · cada canal RSS/Atom: novedades, fecha más reciente y días que cubre;
 //  · PubMed: resultados de los últimos 30 días de cada especialidad y tema (máx. 3 peticiones por segundo);
-//  · cada tema (y especialidad): candidatos de los últimos 30 días en sus canales dedicados y filtrados.
+//  · cada tema (y especialidad): candidatos de los últimos 30 días en sus canales dedicados y filtrados;
+//  · cada tema: al menos 2 fuentes independientes con candidatos (editores distintos, o PubMed y un editor),
+//    para que un canal bloqueado nunca deje un tema vacío.
 // Termina con código 1 si hay problemas. No se ejecuta en CI.
 // Uso: node scripts/comprobar-fuentes.mjs [texto] [--detalle] [--sin-pubmed]
 //   texto         solo las especialidades y temas cuyo nombre lo contenga (sin tildes ni mayúsculas)
@@ -13,8 +15,9 @@
 import { FILTRO_PUBMED, FUENTES, ESPECIALIDADES, TEMAS } from '../server/boletin/catalogo.mjs';
 import { TEMAS as CATEGORIA } from '../server/datos.mjs';
 
-const DIAS = 30, MIN_PUBMED = 5, MIN_TEMA = 3, PAUSA_NCBI = 350;
-const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+const DIAS = 30, MIN_PUBMED = 5, MIN_TEMA = 3, MIN_EDITORES = 2, PAUSA_NCBI = 350;
+// El mismo agente, honesto, que usa el servidor (server/boletin/rss.mjs). Un canal que lo rechace (403/429) no está disponible.
+const UA = 'Mozilla/5.0 (compatible; Nuberu/1.0; boletín para profesionales sanitarios)';
 const DESDE = Date.now() - DIAS * 864e5;
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const dormir = ms => new Promise(r => setTimeout(r, ms));
@@ -51,8 +54,8 @@ function leerNovedades(xml) {
 }
 
 async function descargar(url) {
-  const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*' }, signal: AbortSignal.timeout(30_000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5' }, signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) { const cuerpo = (await r.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); throw new Error(`HTTP ${r.status}${cuerpo ? ` («${cuerpo}»)` : ''}`); }
   const bytes = new Uint8Array(await r.arrayBuffer());
   const prologo = new TextDecoder('latin1').decode(bytes.subarray(0, 200));
   const cs = (r.headers.get('content-type') || '').match(/charset=["']?([\w-]+)/i)?.[1] || prologo.match(/encoding=["']([\w-]+)/i)?.[1] || 'utf-8';
@@ -120,6 +123,8 @@ function candidatos(def, canales) {
   return lista;
 }
 
+const editor = id => new URL(FUENTES[id].url).hostname.replace(/^(www|feeds|wwwnc)\./, '');
+
 // ── Comprobación ───────────────────────────────────────────────────────────────────────────────────────
 const problemas = [], avisos = [];
 const usados = new Set([...especialidades, ...temas].flatMap(([, d]) => [...(d.fuentes || []), ...(d.dedicadas || [])]));
@@ -163,19 +168,21 @@ if (especialidades.length) {
 }
 
 if (temas.length) {
-  console.log(`\nTEMAS (últimos ${DIAS} días)\n${col('tema', 36)}${der('pubmed', 8)}${der('canales', 9)}${der('total', 8)}  por canal`);
+  console.log(`\nTEMAS (últimos ${DIAS} días; «editores»: fuentes independientes con candidatos, PubMed incluido)\n${col('tema', 36)}${der('pubmed', 8)}${der('canales', 9)}${der('total', 8)}${der('editores', 10)}  por canal`);
   for (const [n, d] of temas) {
     const rss = candidatos(d, canales);
     const porCanal = Object.entries(rss.reduce((a, it) => ({ ...a, [it.id]: (a[it.id] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([id, k]) => `${id} ${k}`).join(', ');
     const total = (pubmed[n]?.n || 0) + rss.length;
-    console.log(`${col(n, 36)}${der(d.pubmed ? pm(n) : '·', 8)}${der(rss.length, 9)}${der(sinPubmed && d.pubmed ? '—' : total, 8)}  ${porCanal}`);
+    // Sin consultar PubMed se da por buena la consulta (cuenta como fuente)
+    const editores = new Set(rss.map(it => editor(it.id))).size + (d.pubmed && (sinPubmed || pubmed[n]?.n > 0) ? 1 : 0);
+    console.log(`${col(n, 36)}${der(d.pubmed ? pm(n) : '·', 8)}${der(rss.length, 9)}${der(sinPubmed && d.pubmed ? '—' : total, 8)}${der(editores, 10)}  ${porCanal}`);
     if (detalle) for (const it of rss.slice(0, 15)) console.log(`      ${dia(it.fecha)} ${col(it.id, 18)} ${it.titulo.slice(0, 110)}`);
     if (!(sinPubmed && d.pubmed) && total < MIN_TEMA) problemas.push(`Tema «${n}»: ${total} candidatos en ${DIAS} días (mínimo ${MIN_TEMA})`);
+    if (editores < MIN_EDITORES) problemas.push(`Tema «${n}»: solo ${editores} fuente(s) independiente(s) con candidatos (mínimo ${MIN_EDITORES}); si cae, el tema se queda vacío`);
     // Los temas personales deberían alimentarse sobre todo de medios y divulgación, no solo de PubMed
     if (['bienestar', 'ocio'].includes(CATEGORIA.get(n)) && rss.length < MIN_TEMA) avisos.push(`Tema «${n}»: solo ${rss.length} candidatos en canales (depende de PubMed)`);
   }
 }
-
 
 console.log(`\nComprobados: ${ids.length} canales, ${especialidades.length} especialidades y ${temas.length} temas${sinPubmed ? ' (sin PubMed)' : ''}.`);
 if (avisos.length) console.log(`\nAvisos (${avisos.length}):\n${avisos.map(a => `  · ${a}`).join('\n')}`);
