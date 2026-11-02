@@ -18,6 +18,7 @@ export function leerConfig(env = process.env) {
     urlPublica: url.replace(/\/+$/, '') || null,
     remitente: env.NUBERU_REMITENTE || 'Nuberu <nuberu@shiftia.es>',
     resendKey: env.RESEND_API_KEY || null,
+    confirmarCorreo: env.CONFIRMAR_CORREO !== '0',   // doble opt-in: el boletín no sale por correo hasta confirmar la dirección
     // por defecto pensados para una demo con público en la misma wifi (comparten IP)
     limites: {
       altasIP: entero(env.LIMITE_ALTAS_IP, 100), altasHora: entero(env.LIMITE_ALTAS_HORA, 300),

@@ -18,7 +18,7 @@ async function montar(env = {}, deps = {}) {
   const almacen = crearAlmacen(path.join(dir, 'n.json'));
   const enviados = [];
   const app = crearApp({
-    config: leerConfig({ DATA_DIR: dir, ...env }), almacen, ia: null, registro: { error() {}, warn() {} },
+    config: leerConfig({ DATA_DIR: dir, CONFIRMAR_CORREO: '0', ...env }), almacen, ia: null, registro: { error() {}, warn() {} },
     crearBoletin: async sus => ({ id: `b${Math.random()}`, creado: new Date().toISOString(), ...sus, items: [], pregunta: null, modo: 'basico' }),
     enviarBoletin: async (b, s, e) => { enviados.push({ para: s.email, enlaces: e }); return { ok: true }; },
     enviarAcceso: async () => ({ ok: true }),

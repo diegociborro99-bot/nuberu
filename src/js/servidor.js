@@ -9,6 +9,7 @@ const FRASES = { cola: 'Voy a por tus novedades…', buscando: 'Buscando en PubM
   resumiendo: 'Resumiéndolas a tu nivel…', enviando: 'Te lo envío al correo…' };
 const PASOS = ['buscando', 'eligiendo', 'resumiendo', 'enviando'];
 let sondeo = null, vuelta = 0, cambios = Promise.resolve();
+const vistos = new Set();   // boletines ya contados como abiertos en esta sesión (la estrella)
 
 // el token viaja en una cabecera, no en la dirección (así no queda en los registros de los proxies)
 async function api(metodo, ruta, cuerpo) {
@@ -26,8 +27,23 @@ async function api(metodo, ruta, cuerpo) {
 // el token va en la sesión del navegador (no en localStorage): en un ordenador compartido no queda guardado
 function guardarToken(t) { try { if (t) sessionStorage.setItem(CLAVE_TOKEN, t); else sessionStorage.removeItem(CLAVE_TOKEN); } catch (e) {} }
 function leerToken() { try { return sessionStorage.getItem(CLAVE_TOKEN); } catch (e) { return null; } }
-function olvidarSesion() { clearTimeout(sondeo); vuelta++; Object.assign(S, { token: null, boletin: null, generando: null, inicio: 0 }); guardarToken(null); }
-function aplicarSuscripcion(s) { Object.assign(S, { email: s.email, prof: s.prof, spec: s.especialidad, topics: [...s.temas], level: s.nivel, subscribed: s.activa, reason: s.motivo }); }
+function olvidarSesion() { clearTimeout(sondeo); vuelta++; Object.assign(S, { token: null, boletin: null, generando: null, inicio: 0, confirmada: true, estrellas: 0 }); guardarToken(null); pintarEstrellas(); }
+function aplicarSuscripcion(s) { Object.assign(S, { email: s.email, prof: s.prof, spec: s.especialidad, topics: [...s.temas], level: s.nivel, subscribed: s.activa, reason: s.motivo, confirmada: s.confirmada !== false, estrellas: s.estrellas || 0 }); pintarEstrellas(); }
+
+/* ---------- la estrella: una por cada semana que se abre el boletín (solo la ve cada persona) ---------- */
+function pintarEstrellas() {
+  $('#insignia').hidden = !(ONLINE.activo && S.estrellas > 0);
+  // la insignia ocupa siempre su sitio (invisible sin estrellas): así no cambia el alto de la cabecera ya medida
+  const e = $('#screen .estrella'); if (e) { e.textContent = `★ ${S.estrellas}`; e.classList.toggle('vacia', !S.estrellas); }
+}
+function contarVisto(b) {
+  if (!b || !S.token || vistos.has(b.id)) return;
+  vistos.add(b.id);
+  api('POST', `/api/boletines/${encodeURIComponent(b.id)}/visto`, {}).then(d => {
+    const nueva = d.estrellas > S.estrellas; S.estrellas = d.estrellas; pintarEstrellas();
+    if (nueva) { const i = $('#insignia'); anim(i, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }], { duration: 650, easing: 'cubic-bezier(.34,1.56,.64,1)' }); }
+  }).catch(() => {});
+}
 
 /** Al arrancar: ¿hay servidor? ¿se llega desde un enlace del correo? Devuelve { accion, b } o null (empezar por el alta). */
 async function conectar() {
@@ -55,6 +71,16 @@ function entrarConEnlace({ accion, b }) {
     if (!S.subscribed) { go('bye'); say('Ya estabas de baja. Si cambias de idea, aquí me tienes.'); return; }
     go('prefs'); say('¿Te das de baja? Confírmalo con «Darse de baja».');
     setTimeout(() => { const b = $('#unsub'); b.classList.remove('llamada'); void b.offsetWidth; b.classList.add('llamada'); }, 700);
+    return;
+  }
+  if (accion === 'confirmar') {
+    go('done');
+    if (S.confirmada) { say('Tu correo ya estaba confirmado. ¡Todo en orden!'); return; }
+    api('POST', '/api/suscripcion/confirmar', {}).then(d => {
+      aplicarSuscripcion(d.suscripcion); renderDone(); layout();
+      toast('¡Correo confirmado! Te he enviado tu primer boletín.');
+      setTimeout(() => { hop(true); happy(); confetti(); say('¡Confirmado! Ya lo tienes en tu correo.'); }, 400);
+    }).catch(e => toast(e.message));
     return;
   }
   if (!S.subscribed) { go('bye'); say('Ahora mismo no recibes el boletín. ¿Te vuelves a apuntar?'); return; }
@@ -92,7 +118,7 @@ async function suscribirOnline() {
   try {
     const r = await api('POST', '/api/suscripciones', { email: S.email, consentimiento: true, prof: S.prof, especialidad: S.spec, temas: S.topics, nivel: S.level });
     if (r.existente) { toast(r.mensaje); say('¡Ya nos conocíamos! Te he mandado un enlace a tu correo.'); wink(); buzz(10); return; }
-    S.token = r.token; guardarToken(r.token); S.subscribed = true; S.boletin = null;
+    S.token = r.token; guardarToken(r.token); S.subscribed = true; S.boletin = null; S.confirmada = r.suscripcion.confirmada !== false;
     buzz([10, 30, 10, 30, 20]);
     if (r.trabajo) { S.generando = { fase: 'cola' }; seguirTrabajo(r.trabajo); }
     go('done');
@@ -143,7 +169,8 @@ function seguirTrabajo(id) {
     S.boletin = d.boletin; S.inicio = 0; terminar(true);
     hop(true); happy(); buzz([10, 30, 10]);
     const e = d.envio || {};
-    say(e.ok && !e.simulado ? `¡Listo! Te lo he enviado a ${S.email}.` : e.ok ? '¡Listo! Aquí lo tienes (sin correo configurado, queda en el buzón de pruebas).' : 'Aquí lo tienes. El correo no ha podido salir, pero lo puedes leer aquí.');
+    say(e.confirmacion ? '¡Aquí lo tienes! Confirma tu correo para recibirlo cada lunes.'
+      : e.ok && !e.simulado ? `¡Listo! Te lo he enviado a ${S.email}.` : e.ok ? '¡Listo! Aquí lo tienes (sin correo configurado, queda en el buzón de pruebas).' : 'Aquí lo tienes. El correo no ha podido salir, pero lo puedes leer aquí.');
   };
   sondeo = setTimeout(paso, 400);
 }
@@ -173,7 +200,7 @@ function renderPreviewReal(cuantas) {
   const nEsp = b.items.filter(n => n.grupo === 'especialidad').length, esp = esc(nice(b.especialidad));
   const sig = Math.min(k, fin + porPag), rango = fin + 1 === sig ? `${sig}` : `${fin + 1}–${sig}`;
   sc.innerHTML = `<div class="notch"></div>
-    <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal</b><span>${fechaBoletin(b.creado)}</span></div></div>
+    <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal <i class="estrella${S.estrellas ? '' : ' vacia'}" title="Una estrella por cada semana que abres tu boletín">★ ${S.estrellas}</i></b><span>${fechaBoletin(b.creado)}</span></div></div>
     <div class="ml-hi">¡Hola! Esta semana te traigo <b>${k} novedades</b>${nEsp < k ? `: ${nEsp} de ${esp} y ${k - nEsp} de tus temas.` : ` de ${esp}.`}</div>
     <div class="ml-tags"><span>Nivel: ${LEVELS[b.nivel].n}</span>${b.temas.slice(0, 1).map(x => `<span class="o">${esc(x)}</span>`).join('')}${b.temas.length > 1 ? `<span class="o">+${b.temas.length - 1} temas</span>` : ''}</div></div>
     <div class="ml-list real">${b.items.slice(ini, fin).map((n, j) => `<div class="news" role="button" tabindex="0" data-leer="${ini + j}" aria-label="Leer: ${esc(n.titular)}">
@@ -190,9 +217,12 @@ function renderPreviewReal(cuantas) {
   const lista = $('#screen .ml-list'), entra = c => c.offsetTop + c.offsetHeight <= lista.clientHeight + 1;
   const caben = $$('.news', lista).filter(entra).length;
   if (!cuantas && lista.clientHeight && caben < porPag) { renderPreviewReal(Math.max(1, caben)); return; }
-  // si ni una cabe entera (móvil bajo), su texto se recorta a dos líneas
-  sc.classList.toggle('apretado', !!lista.clientHeight && caben === 0);
+  // si ni una cabe entera (móvil bajo o textos largos encima), su resumen se recorta a dos líneas y, si hace falta, a una
+  sc.classList.remove('apretado', 'muy');
+  const alguna = () => $$('.news', lista).some(entra);
+  if (lista.clientHeight && !alguna()) { sc.classList.add('apretado'); if (!alguna()) sc.classList.add('muy'); }
   S.porPagina = porPag;
+  contarVisto(b);
   $$('#screen [data-act]').forEach(x => x.addEventListener('click', () => previewAction(x.dataset.act)));
   $$('#screen [data-leer]').forEach(x => {
     const abrir = () => abrirNoticia(b.items[+x.dataset.leer]);

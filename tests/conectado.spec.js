@@ -37,6 +37,9 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect.poll(() => page.evaluate(() => { const l = document.querySelector('#screen .ml-list'); return [...l.querySelectorAll('.news')].every(n => n.offsetTop + n.offsetHeight <= l.clientHeight + 1); }), { message: 'noticias enteras, sin cortar' }).toBe(true);
     await expect(page.locator('#screen .news').first()).toContainText('Prueba:');
     await expect(page.locator('#screen .ml-hi')).toContainText('10 novedades', { useInnerText: false });
+    // la estrella: ver el boletín cuenta como abrirlo esta semana
+    await expect(page.locator('#screen .estrella')).toHaveText('★ 1');
+    await expect(page.locator('#insignia')).toBeVisible();
     await esperar(800); await sinProblemas('boletín real');
     await expect(page.locator('#previewBox .cap')).toHaveText('Tu boletín de esta semana');
     // en el móvil, el boletín se lee a tamaño real (no un móvil en miniatura dentro del móvil)
@@ -76,7 +79,20 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await page.keyboard.press('Escape'); await esperar(400);
   });
 
-  const txt = ultimoCorreo(correo);
+  const llega = asunto => expect.poll(() => { try { return ultimoCorreo(correo).includes(`Asunto: ${asunto}`); } catch { return false; } }, { message: `correo «${asunto}»` }).toBe(true);
+  let txt;
+  await test.step('confirmación del correo: primero llega el enlace y, al confirmar, el boletín', async () => {
+    await expect(page.locator('#sub-done')).toContainText(/confirme/i);
+    await expect(page.locator('#t-done'), 'sin confirmar no se dice «confirmada»').toHaveText('¡Ya casi está!');
+    await llega('Confirma tu correo');
+    await page.goto(enlace(ultimoCorreo(correo), 'Confirmar')); await esperar(1500);
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
+    await expect(page.locator('#toastText')).toContainText('confirmado');
+    await expect(page.locator('#sub-done')).not.toContainText(/confirme/i);
+    await expect(page.locator('#t-done')).toHaveText('Suscripción confirmada');
+    await llega('Nuberu ·');
+    txt = ultimoCorreo(correo);
+  });
   const token = new URL(enlace(txt, 'Más complejo')).searchParams.get('t');
   const suscripcion = async () => (await (await request.get(`/api/suscripcion?t=${token}`)).json()).suscripcion;
 

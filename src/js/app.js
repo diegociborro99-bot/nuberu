@@ -49,7 +49,7 @@ const S = {
   step: 'email', email: '', consent: false, prof: 'med', q: '', spec: null, topics: [], cat: 'clinica', level: 1,
   subscribed: true, edit: null, snap: null, night: false, reason: null,
   page: { spec: 0, topic: 0 }, pages: { spec: [], topic: [] },
-  token: null, boletin: null, generando: null, inicio: 0,   // modo conectado (servidor.js)
+  token: null, boletin: null, generando: null, inicio: 0, confirmada: true, estrellas: 0,   // modo conectado (servidor.js)
 };
 const app = $('#app'), mascot = $('#mascot'), bubble = $('#bubble'), bubbleText = $('#bubbleText');
 const unscroll = el => el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }, { passive: true });
@@ -644,7 +644,8 @@ function renderTabs() {
     b.setAttribute('aria-selected', String(S.cat === c.id));
     const n = S.topics.filter(t => c.t.includes(t)).length;
     b.setAttribute('aria-label', c.n);
-    b.innerHTML = `${catSvg(c.id)}<span class="tl">${c.n}</span><span class="n ${n ? 'on' : ''}">${n || ''}</span>`;
+    // nombre corto para el modo compacto (icono arriba, nombre debajo)
+    b.innerHTML = `${catSvg(c.id)}<span class="tl">${c.n}</span><span class="tc">${c.n.replace(/^Cultura y ocio$/, 'Ocio')}</span><span class="n ${n ? 'on' : ''}">${n || ''}</span>`;
     b.addEventListener('click', () => { if (S.cat === c.id) return; S.cat = c.id; S.page.topic = 0; buzz(6); renderTabs(); renderTopics(); });
     tabsEl.appendChild(b);
   });
@@ -721,7 +722,10 @@ function nextMonday() {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function renderDone() {
-  $('#sub-done').innerHTML = `Recibirá el boletín en <b>${esc(S.email)}</b> cada lunes a primera hora${ONLINE.activo ? '. El primero, ahora mismo' : ''}.`;
+  $('#t-done').textContent = ONLINE.activo && !S.confirmada ? '¡Ya casi está!' : 'Suscripción confirmada';
+  $('#sub-done').innerHTML = ONLINE.activo && !S.confirmada
+    ? `Confirme <b>${esc(S.email)}</b> con el enlace que le hemos enviado para recibirlo cada lunes.`
+    : `Recibirá el boletín en <b>${esc(S.email)}</b> cada lunes a primera hora${ONLINE.activo ? '. El primero, ahora mismo' : ''}.`;
   $('#summary').innerHTML = `<span class="pill s" style="--i:0">${ICON.lock}${esc(S.spec)}</span><span class="pill l" style="--i:1">${LEVELS[S.level].n}</span>` +
     S.topics.map((t, i) => `<span class="pill t" style="--i:${i + 2}">${esc(t)}</span>`).join('');
   renderPreview();

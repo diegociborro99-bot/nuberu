@@ -12,7 +12,7 @@ import { leerConfig } from '../../server/config.mjs';
 const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-'));
 const enviados = [], accesos = [];
 let generados = 0, servidor, base, almacen;
-const config = leerConfig({ DATA_DIR: dir, LIMITE_BOLETINES_PERSONA: '3', LIMITE_BOLETINES_DIA: '50', LIMITE_ALTAS_IP: '50' });
+const config = leerConfig({ DATA_DIR: dir, LIMITE_BOLETINES_PERSONA: '3', LIMITE_BOLETINES_DIA: '50', LIMITE_ALTAS_IP: '50', CONFIRMAR_CORREO: '0' });
 
 const boletinFalso = sus => ({ id: `b${++generados}`, creado: new Date().toISOString(), ...sus, items: [{ id: 'pubmed:1', titular: 'T', resumen: 'R', url: 'https://pubmed.ncbi.nlm.nih.gov/1/' }], pregunta: null, modo: 'ia' });
 
