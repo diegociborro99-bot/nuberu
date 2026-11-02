@@ -24,6 +24,19 @@ test('alta completa, sin scroll ni solapes', async ({ page, modo }) => {
   await esperar(1500);
   await sinProblemas('correo');
 
+  await test.step('portada en el móvil: nube contenida y conjunto centrado', async () => {
+    const g = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const nube = r('#cloud'), bub = r('#bubble'), hint = r('#emailHint'), pie = r('#foot');
+      const arriba = Math.min(nube.top, getComputedStyle(document.querySelector('#bubble')).visibility === 'hidden' ? nube.top : bub.top);
+      return { W: innerWidth, H: innerHeight, nube: nube.height, hueco: arriba - Math.abs(pie.top - hint.bottom) };
+    });
+    if (g.W < 560 && g.H > g.W) {
+      expect(g.nube, 'la nube no domina la pantalla').toBeLessThanOrEqual(g.H * 0.3);
+      expect(Math.abs(g.hueco), 'mismo hueco arriba y abajo').toBeLessThanOrEqual(g.H * 0.1);
+    }
+  });
+
   await test.step('validación del correo y consentimiento', async () => {
     await enviar(); await esperar(450);
     await expect(page.locator('#emailHint')).toHaveText('Introduzca su correo corporativo para continuar.');

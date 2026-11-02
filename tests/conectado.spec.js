@@ -32,12 +32,16 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
   await page.click('#subscribe');
   await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
 
-  await test.step('el boletín real aparece en el móvil, de 3 en 3', async () => {
-    await expect(page.locator('#screen .news')).toHaveCount(3, { timeout: 20_000 });
+  await test.step('el boletín real aparece en la vista previa, con tantas noticias como quepan enteras', async () => {
+    await expect(page.locator('#screen .news').first()).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => page.evaluate(() => { const l = document.querySelector('#screen .ml-list'); return [...l.querySelectorAll('.news')].every(n => n.offsetTop + n.offsetHeight <= l.clientHeight + 1); }), { message: 'noticias enteras, sin cortar' }).toBe(true);
     await expect(page.locator('#screen .news').first()).toContainText('Prueba:');
-    await expect(page.locator('#screen .ml-hi')).toContainText('10 novedades');
+    await expect(page.locator('#screen .ml-hi')).toContainText('10 novedades', { useInnerText: false });
     await esperar(800); await sinProblemas('boletín real');
     await expect(page.locator('#previewBox .cap')).toHaveText('Tu boletín de esta semana');
+    // en el móvil, el boletín se lee a tamaño real (no un móvil en miniatura dentro del móvil)
+    const letra = await page.evaluate(() => { const b = document.querySelector('#screen .news b'); return parseFloat(getComputedStyle(b).fontSize) * b.getBoundingClientRect().height / b.offsetHeight; });
+    if (innerWidthDe(info) < 560 && info.project.use.viewport.height > innerWidthDe(info)) expect(letra, 'letra de los titulares en el móvil').toBeGreaterThanOrEqual(13);
     const geo = await page.evaluate(() => {
       const r = s => document.querySelector(s).getBoundingClientRect();
       const tel = r('#phone'), cab = r('#doneHead'), cap = r('#previewBox .cap');
@@ -47,7 +51,7 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     expect(geo.rotulo, 'el rótulo va justo encima del móvil').toBeLessThan(40);
     const primero = await page.locator('#screen .news b').first().textContent();
     await page.click('#screen [data-act=mas]'); await esperar(500);
-    await expect(page.locator('#screen .ml-more')).toContainText('7–9 de 10');
+    await expect(page.locator('#screen .ml-more')).toContainText(/de 10|Volver al principio/);
     expect(await page.locator('#screen .news b').first().textContent()).not.toBe(primero);
   });
 

@@ -18,6 +18,7 @@ export default defineConfig({
     { name: 'portatil', use: { viewport: { width: 1280, height: 720 } } },
     { name: 'tableta', use: { viewport: { width: 820, height: 1180 }, hasTouch: true } },
     { name: 'movil', use: { viewport: { width: 390, height: 844 }, ...movil } },
+    { name: 'iphone', use: { viewport: { width: 390, height: 700 }, ...movil } },   // iPhone en Safari, con la barra abajo
     { name: 'movil-pequeno', use: { viewport: { width: 360, height: 640 }, ...movil } },
     { name: 'movil-horizontal', use: { viewport: { width: 844, height: 390 }, ...movil } },
     { name: 'movil-pequeno-horizontal', use: { viewport: { width: 667, height: 375 }, ...movil } },

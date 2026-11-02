@@ -518,3 +518,38 @@ button.ml-quiz{width:100%;border:0;text-align:left;cursor:pointer}
 .explica{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--ink)}
 .btn.llamada{animation:llamada 1.4s var(--ease) 2}
 @keyframes llamada{0%,100%{box-shadow:0 0 0 0 rgba(192,38,38,0)}50%{box-shadow:0 0 0 7px rgba(192,38,38,.25)}}
+
+/* ============ móvil en vertical: el boletín a tamaño de lectura, sin el marco del teléfono ============ */
+.p-done.narrow .preview-box .cap{top:0!important}
+.p-done.narrow .phone{left:0;top:18px;width:100%;height:calc(100% - 18px);transform:none;padding:0;border-radius:18px;background:transparent;box-shadow:0 10px 30px var(--shadow);animation:aparecer .6s var(--ease) both .2s}
+[data-theme="night"] .p-done.narrow .phone{background:transparent;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+@keyframes aparecer{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.p-done.narrow .screen{border-radius:18px;border:1px solid #DCE7F7;padding:12px 12px 10px}
+.p-done.narrow .screen .notch,.p-done.narrow .ml-hi,.p-done.narrow .ml-tags{display:none}
+.p-done.narrow .ml-head{margin-bottom:8px}
+.p-done.narrow .ml-head svg{width:34px;height:30px;flex:0 0 34px}
+.p-done.narrow .ml-head b{font-size:15.5px}
+.p-done.narrow .ml-head span{font-size:12px}
+.p-done.narrow .news{padding:10px 12px;margin-bottom:8px;border-radius:13px}
+.p-done.narrow .news .m{margin-bottom:5px}
+.p-done.narrow .news .m i,.p-done.narrow .news .m em{font-size:11px}
+.p-done.narrow .news .m i{max-width:170px}
+.p-done.narrow .news b{font-size:15px;line-height:1.3;-webkit-line-clamp:3;margin-bottom:4px}
+.p-done.narrow .news p{font-size:13.5px;line-height:1.45}
+.p-done.narrow .news .src{font-size:12.5px;margin-top:5px}
+.p-done.narrow .ml-list.real{-webkit-mask-image:none;mask-image:none}
+.p-done.narrow .ml-more{font-size:13px;margin:0 0 6px;min-height:30px}
+.p-done.narrow .ml-quiz{font-size:12.5px;padding:8px 11px;margin-bottom:7px}
+.p-done.narrow .ml-btns{gap:6px;margin-bottom:6px}
+.p-done.narrow .ml-btns button{font-size:12px;min-height:40px;border-radius:11px}
+.p-done.narrow .ml-btns svg{width:13px;height:13px;flex-basis:13px}
+.p-done.narrow .ml-foot,.p-done.narrow .ml-foot button{font-size:11px}
+.ml-list{position:relative}
+.p-done.narrow .ml-bottom{display:grid;grid-template-columns:1fr 1fr;gap:0 6px;align-items:center}
+.p-done.narrow .ml-btns,.p-done.narrow .ml-foot{grid-column:1/-1}
+.p-done.narrow .ml-more{grid-column:1;margin:0 0 7px;text-align:left;padding:0 2px}
+.p-done.narrow .ml-quiz{grid-column:2}
+.p-done.narrow .ml-more:only-child,.p-done.narrow .ml-bottom>.ml-more:last-of-type:nth-last-child(3){grid-column:1/-1}
+.p-done.narrow .largo{display:none}
+.p-done.narrow .news b{-webkit-line-clamp:2}
+.screen.apretado .ml-list.real .news p{-webkit-line-clamp:2}

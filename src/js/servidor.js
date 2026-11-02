@@ -26,7 +26,7 @@ async function api(metodo, ruta, cuerpo) {
 // el token va en la sesión del navegador (no en localStorage): en un ordenador compartido no queda guardado
 function guardarToken(t) { try { if (t) sessionStorage.setItem(CLAVE_TOKEN, t); else sessionStorage.removeItem(CLAVE_TOKEN); } catch (e) {} }
 function leerToken() { try { return sessionStorage.getItem(CLAVE_TOKEN); } catch (e) { return null; } }
-function olvidarSesion() { clearTimeout(sondeo); vuelta++; Object.assign(S, { token: null, boletin: null, generando: null, pagina: 0 }); guardarToken(null); }
+function olvidarSesion() { clearTimeout(sondeo); vuelta++; Object.assign(S, { token: null, boletin: null, generando: null, inicio: 0 }); guardarToken(null); }
 function aplicarSuscripcion(s) { Object.assign(S, { email: s.email, prof: s.prof, spec: s.especialidad, topics: [...s.temas], level: s.nivel, subscribed: s.activa, reason: s.motivo }); }
 
 /** Al arrancar: ¿hay servidor? ¿se llega desde un enlace del correo? Devuelve { accion, b } o null (empezar por el alta). */
@@ -121,7 +121,7 @@ async function generarSiguiente() {
 function seguirTrabajo(id) {
   clearTimeout(sondeo);
   const mia = ++vuelta, vigente = () => mia === vuelta;
-  S.generando = S.generando || { fase: 'cola' }; S.pagina = 0;
+  S.generando = S.generando || { fase: 'cola' }; S.inicio = 0;
   if (S.step === 'done') renderPreview();
   const limite = Date.now() + 10 * 60e3;
   const terminar = ok => { S.generando = null; weather(-1); if (S.step === 'done') { renderPreview(); layout(); } if (!ok) { shake(); say('Uy, no he podido preparar el boletín. Prueba otra vez en un momento.'); } };
@@ -140,7 +140,7 @@ function seguirTrabajo(id) {
       return;
     }
     if (d.estado !== 'listo') { terminar(false); return; }
-    S.boletin = d.boletin; S.pagina = 0; terminar(true);
+    S.boletin = d.boletin; S.inicio = 0; terminar(true);
     hop(true); happy(); buzz([10, 30, 10]);
     const e = d.envio || {};
     say(e.ok && !e.simulado ? `¡Listo! Te lo he enviado a ${S.email}.` : e.ok ? '¡Listo! Aquí lo tienes (sin correo configurado, queda en el buzón de pruebas).' : 'Aquí lo tienes. El correo no ha podido salir, pero lo puedes leer aquí.');
@@ -149,14 +149,14 @@ function seguirTrabajo(id) {
 }
 
 /* ---------- el boletín real en el móvil de la vista previa ---------- */
-const POR_PAGINA = 3;
+const POR_PAGINA = 3;   // como mucho; en el móvil caben menos a tamaño de lectura y se ajusta al hueco
 const fuenteCorta = f => String(f || '').replace(/^PubMed · .*/, 'PubMed');
 function fechaBoletin(iso) {
   const d = new Date(iso);
   const s = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
   return `${s.charAt(0).toUpperCase()}${s.slice(1)} · ${d.toTimeString().slice(0, 5)}`;
 }
-function renderPreviewReal() {
+function renderPreviewReal(cuantas) {
   const sc = $('#screen');
   $('#previewBox .cap').textContent = S.generando ? 'Preparando tu boletín' : 'Tu boletín de esta semana';
   if (S.generando) {
@@ -168,23 +168,31 @@ function renderPreviewReal() {
       <p>Nuberu está leyendo las novedades de esta semana para ti.</p></div>`;
     return;
   }
-  const b = S.boletin, k = b.items.length, pags = Math.max(1, Math.ceil(k / POR_PAGINA));
-  S.pagina = Math.min(S.pagina || 0, pags - 1);
-  const ini = S.pagina * POR_PAGINA, nEsp = b.items.filter(n => n.grupo === 'especialidad').length, esp = esc(nice(b.especialidad));
+  const b = S.boletin, k = b.items.length, porPag = clamp(cuantas || POR_PAGINA, 1, POR_PAGINA);
+  const ini = Math.min(S.inicio || 0, k - 1), fin = Math.min(k, ini + porPag);
+  const nEsp = b.items.filter(n => n.grupo === 'especialidad').length, esp = esc(nice(b.especialidad));
+  const sig = Math.min(k, fin + porPag), rango = fin + 1 === sig ? `${sig}` : `${fin + 1}–${sig}`;
   sc.innerHTML = `<div class="notch"></div>
     <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal</b><span>${fechaBoletin(b.creado)}</span></div></div>
     <div class="ml-hi">¡Hola! Esta semana te traigo <b>${k} novedades</b>${nEsp < k ? `: ${nEsp} de ${esp} y ${k - nEsp} de tus temas.` : ` de ${esp}.`}</div>
     <div class="ml-tags"><span>Nivel: ${LEVELS[b.nivel].n}</span>${b.temas.slice(0, 1).map(x => `<span class="o">${esc(x)}</span>`).join('')}${b.temas.length > 1 ? `<span class="o">+${b.temas.length - 1} temas</span>` : ''}</div></div>
-    <div class="ml-list real">${b.items.slice(ini, ini + POR_PAGINA).map((n, j) => `<div class="news" role="button" tabindex="0" data-leer="${ini + j}" aria-label="Leer: ${esc(n.titular)}">
+    <div class="ml-list real">${b.items.slice(ini, fin).map((n, j) => `<div class="news" role="button" tabindex="0" data-leer="${ini + j}" aria-label="Leer: ${esc(n.titular)}">
       <div class="m"><i class="${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</i><em>${esc(n.tipo)} · ${esc(fuenteCorta(n.fuente))} · ${n.minutos} min</em></div>
       <b>${esc(n.titular)}</b><p>${esc(n.resumen)}</p><div class="src">${n.sinIA ? 'Texto de la fuente, sin resumir · ' : ''}Leer más →</div></div>`).join('')}</div>
-    <div class="ml-bottom">${pags > 1 ? `<button type="button" class="ml-more" data-act="mas">${S.pagina < pags - 1 ? `Ver más · ${ini + POR_PAGINA + 1}–${Math.min(k, ini + 2 * POR_PAGINA)} de ${k} →` : 'Volver al principio ↺'}</button>` : ''}
-    ${b.pregunta ? `<button type="button" class="ml-quiz" data-act="quiz">${ICON.bolt}Pregunta relámpago: ¿te atreves?</button>` : ''}
+    <div class="ml-bottom">${k > porPag ? `<button type="button" class="ml-more" data-act="mas">${fin < k ? `Ver más · ${rango} de ${k} →` : 'Volver al principio ↺'}</button>` : ''}
+    ${b.pregunta ? `<button type="button" class="ml-quiz" data-act="quiz">${ICON.bolt}Pregunta relámpago<span class="largo">: ¿te atreves?</span></button>` : ''}
     <div class="ml-btns ml-pulse">
       <button type="button" data-act="up" ${S.level === 2 ? 'disabled style="opacity:.5"' : ''}>${ICON.up}Más complejo</button>
       <button type="button" data-act="down" ${S.level === 0 ? 'disabled style="opacity:.5"' : ''}>${ICON.down}Más sencillo</button>
       <button type="button" class="o" data-act="add">${ICON.plus}Añadir tema</button></div>
-    <div class="ml-foot">${b.modo === 'ia' ? 'Resúmenes generados con IA a partir de las fuentes enlazadas.' : 'Esta semana, textos de las fuentes sin resumir.'}<br><button type="button" data-act="unsub">Darte de baja</button></div></div>`;
+    <div class="ml-foot">${b.modo === 'ia' ? 'Resúmenes generados con IA a partir de las fuentes enlazadas.' : 'Esta semana, textos de las fuentes sin resumir.'}<br class="largo"> <button type="button" data-act="unsub">Darte de baja</button></div></div>`;
+  // solo noticias enteras: si no caben todas a tamaño de lectura (móvil), se pinta de nuevo con las que caben
+  const lista = $('#screen .ml-list'), entra = c => c.offsetTop + c.offsetHeight <= lista.clientHeight + 1;
+  const caben = $$('.news', lista).filter(entra).length;
+  if (!cuantas && lista.clientHeight && caben < porPag) { renderPreviewReal(Math.max(1, caben)); return; }
+  // si ni una cabe entera (móvil bajo), su texto se recorta a dos líneas
+  sc.classList.toggle('apretado', !!lista.clientHeight && caben === 0);
+  S.porPagina = porPag;
   $$('#screen [data-act]').forEach(x => x.addEventListener('click', () => previewAction(x.dataset.act)));
   $$('#screen [data-leer]').forEach(x => {
     const abrir = () => abrirNoticia(b.items[+x.dataset.leer]);
@@ -193,8 +201,8 @@ function renderPreviewReal() {
   });
 }
 function pasarPagina() {
-  const pags = Math.ceil(S.boletin.items.length / POR_PAGINA);
-  S.pagina = (S.pagina + 1) % pags; renderPreview();
+  const sig = (S.inicio || 0) + (S.porPagina || POR_PAGINA);
+  S.inicio = sig < S.boletin.items.length ? sig : 0; renderPreview();
   anim($('#screen .ml-list'), [{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
 }
 

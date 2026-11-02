@@ -22,6 +22,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'movil', use: { viewport: { width: 390, height: 844 }, ...movil } },
+    { name: 'iphone', use: { viewport: { width: 390, height: 700 }, ...movil } },
     { name: 'movil-horizontal', use: { viewport: { width: 844, height: 390 }, ...movil } },
     { name: 'escritorio', use: { viewport: { width: 1440, height: 900 } } },
     { name: 'proyector', use: { viewport: { width: 1920, height: 1080 } } },
