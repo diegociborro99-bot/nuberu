@@ -1,69 +1,141 @@
-# Nuberu · interfaz de alta
+# Nuberu · demo
 
-Prototipo de la pantalla de alta de **Nuberu**, un boletín semanal con inteligencia artificial que envía a cada profesional sanitario unas 10 novedades de su especialidad y de los temas que elija.
+**Nuberu** es un boletín semanal con inteligencia artificial que envía a cada profesional sanitario unas 10 novedades de su especialidad y de los temas que elija, resumidas a su nivel y siempre enlazadas a la fuente original.
+
+Este repositorio contiene la **demo que funciona de verdad**: la interfaz de alta y un servidor que busca en fuentes fiables, elige y resume las noticias con IA (Claude, de Anthropic) y envía el boletín por correo con sus tres botones operativos.
 
 ![Diez pantallas de la interfaz en el móvil](docs/pantallas.png)
 
-> Este repositorio contiene solo la interfaz. No guarda datos ni envía correos: el registro real de altas, el envío del boletín y los resúmenes con IA irán en un servicio aparte.
+## Qué hace la demo
 
-## Qué incluye
+1. **Te das de alta** con el correo corporativo, la especialidad, hasta 5 temas y el nivel (Orbayu, Chaparrón o Tormenta).
+2. **Nuberu busca** en PubMed, organismos oficiales, revistas médicas, prensa sanitaria y, para los temas no laborales, medios de referencia (ver [Fuentes](#fuentes)).
+3. **Filtra y resume**: la IA elige 10 noticias respetando la regla del 50 % (5 de la especialidad y 5 repartidas entre tus temas; sin temas, las 10 de la especialidad) y las resume en español al nivel elegido, solo con lo que dice la fuente.
+4. **Te llega el boletín** al correo (y lo ves al momento en el móvil de la vista previa): con la pregunta relámpago, los botones **Más complejo**, **Más sencillo** y **Añadir tema**, y la baja en un clic.
+5. **Tú decides**: los botones del correo cambian tus preferencias de verdad. En la web, **Ver el próximo boletín** genera la siguiente entrega con los cambios, para enseñar en directo cómo se adapta.
 
-- **Una sola pantalla, sin scroll ni desplegables.** La nube Nuberu, animada, acompaña todo el proceso y reacciona a cada paso.
-- **Alta con correo corporativo**: solo se admiten los dominios configurados, con casilla de consentimiento e información de protección de datos.
-- **Especialidad**, con buscador:
-  - Medicina: las 47 especialidades con plazas MIR en la convocatoria 2026-2027.
-  - Enfermería: las 6 especialidades EIR y 15 unidades del hospital.
-  - Otras: 14 profesiones.
-- **Temas de interés**: 60 temas en 6 categorías. Al menos el 50 % del boletín es siempre de la especialidad, así que se pueden elegir hasta 5 temas.
-- **Tres niveles de detalle**: Orbayu, Chaparrón y Tormenta.
-- **Vista previa del boletín** con sus botones operativos (más complejo, más sencillo, añadir tema).
-- **Preferencias, baja en un clic** (con opción de anularla) y **cartel A4 con código QR** para imprimir.
-- **Modo noche automático** de 21:00 a 08:00, vibración en el móvil y animaciones reducidas si el sistema lo pide.
-- **Un único archivo HTML de unos 320 KB** que funciona sin conexión: fuentes, estilos, mascota y código van en línea.
+Mientras se genera, la nube cuenta en qué paso va (buscando, eligiendo, resumiendo, enviando). Lo que más tarda es la IA: cuenta con alrededor de un minuto.
 
-## Empezar
+**Plan B.** Si la IA no está configurada o falla, el boletín sale igual con los textos reales de las fuentes, sin resumir. Si el servidor no está, `dist/index.html` abierto con doble clic sigue funcionando como prototipo sin conexión.
 
-Requisitos: [Node.js](https://nodejs.org) 20 o superior.
+## Probar en local
+
+Requisitos: [Node.js](https://nodejs.org) 22 o superior.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173 · se reconstruye al guardar
-npm run build    # genera dist/index.html
+npm run demo
 ```
 
-`dist/index.html` se abre con doble clic o se sube tal cual a cualquier alojamiento estático.
+Abre http://localhost:3000. `npm run demo` es el **modo pruebas**: usa fuentes de muestra e IA simulada, sin red ni claves. Los correos se guardan en `datos/correos/` para abrirlos en el navegador.
 
-- **Probarlo en el móvil** (misma red wifi): `HOST=0.0.0.0 npm run dev` y abrir `http://<IP-del-ordenador>:5173`.
-- **Forzar el tema**: añadir `?noche` o `?dia` a la dirección.
+Para probar con fuentes reales, IA y correo, crea un archivo `.env` (no se sube al repositorio) con las variables de la tabla de abajo y arranca así:
 
-## Configuración
+```bash
+node --env-file=.env server/index.mjs
+```
+
+Sin `ANTHROPIC_API_KEY`, se usa el plan B. Sin `RESEND_API_KEY`, los correos quedan en `datos/correos/`.
+
+Para trabajar solo en la interfaz, sin servidor: `npm run dev` (http://localhost:5173, se reconstruye al guardar) y `npm run build` (genera `dist/index.html`).
+
+## Variables de entorno
+
+| Variable | Obligatoria | Uso |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Sí, para resumir | Clave de la API de Anthropic. Sin ella, plan B (textos de las fuentes sin resumir) |
+| `RESEND_API_KEY` | Sí, para enviar | Clave de [Resend](https://resend.com) con permiso de envío para el dominio del remitente |
+| `NUBERU_REMITENTE` | No | Remitente de los correos. Por defecto `Nuberu <nuberu@shiftia.es>` |
+| `NUBERU_URL` | Sí, en producción | Dirección pública de la demo (p. ej. `https://nuberu-demo.up.railway.app`); con ella se construyen los enlaces del correo. En Railway se toma sola del dominio público si no se define |
+| `DATA_DIR` | Sí, en producción | Carpeta de datos (suscripciones, boletines, resúmenes). En Railway, la del volumen: `/data` |
+| `NCBI_API_KEY`, `NCBI_EMAIL` | Recomendadas | Clave gratuita de NCBI: sube el límite de PubMed de 3 a 10 peticiones por segundo |
+| `NUBERU_MODELO` | No | Modelo de Claude. Por defecto `claude-opus-5-5` |
+| `NUBERU_ESFUERZO_SELECCION`, `NUBERU_ESFUERZO_RESUMEN` | No | Esfuerzo de razonamiento (`low`, `medium`, `high`…). Por defecto `medium`; `low` es más rápido y barato |
+| `DOMINIOS_EXTRA` | No | Dominios de correo admitidos además de los de `nuberu.config.json`, separados por comas (p. ej. para ensayar con otro correo) |
+| `LIMITE_ALTAS_IP` | No | Altas por conexión y hora (por defecto 10) |
+| `LIMITE_BOLETINES_PERSONA` | No | Boletines por persona y hora (por defecto 6) |
+| `LIMITE_BOLETINES_DIA` | No | Tope de boletines al día en toda la demo (por defecto 300), para que nadie dispare el gasto de IA escaneando el QR |
+| `PORT`, `HOST` | No | Puerto y dirección de escucha (Railway define `PORT` solo) |
+
+## Publicar online en Railway
+
+Los nombres de los menús pueden cambiar; los pasos son estos:
+
+1. **Clave de Resend.** En Resend: **API Keys → Create API Key**, con permiso *Sending access* y el dominio `shiftia.es`.
+2. **Proyecto.** En [railway.com](https://railway.com): **New Project → Deploy from GitHub repo** → `nuberu`. Elige la rama con esta demo, o `main` si ya está fusionada.
+3. **Volumen.** Añade un **Volume** al servicio y móntalo en `/data`. Sin volumen, las suscripciones se pierden en cada despliegue.
+4. **Dominio.** **Settings → Networking → Generate Domain**. Copia la dirección.
+5. **Variables.** En **Variables** añade `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `DATA_DIR=/data` y `NUBERU_URL=https://…` (la del paso 4), y opcionalmente `NCBI_API_KEY` y `NCBI_EMAIL`.
+6. **Arranque.** Railway ejecuta `npm start` (en `package.json`). Como comprobación de salud puedes poner la ruta `/salud`.
+
+Con la web publicada, el **cartel con QR** de la propia demo rellena solo la dirección.
+
+### Antes de la demo
+
+- **Date de alta tú** con tu correo del hospital y comprueba que el boletín llega a la bandeja de entrada y no a cuarentena. Si el correo corporativo lo retiene, pide a Sistemas que admita el remitente (`nuberu@shiftia.es`).
+- **Prueba los tres botones** desde el correo y la baja con su anulación.
+- **Ten preparado el plan B**: `dist/index.html` en el portátil funciona sin conexión.
+- **Forzar el tema** para el proyector: añade `?dia` o `?noche` a la dirección. Si el texto se ve pequeño, amplía con Ctrl + (la página se reajusta sola).
+
+## Cómo funciona
+
+```
+src/                    interfaz (HTML, CSS y JS sin framework; el build lo junta en un solo archivo)
+  js/datos.js           catálogos: especialidades, temas y niveles
+  js/app.js             alta, maquetación sin scroll, mascota y pasos
+  js/servidor.js        modo conectado: alta real, progreso, boletín real, lectura y pregunta relámpago
+server/
+  index.mjs             arranque: construye la página y sirve la web y la API
+  app.mjs               API (alta, preferencias, baja, boletines), trabajos en segundo plano y límites
+  almacen.mjs           datos en un archivo JSON con escritura atómica
+  validacion.mjs        validación de lo que llega de la interfaz
+  boletin/catalogo.mjs  fuentes fiables por especialidad y por tema
+  boletin/pubmed.mjs    búsqueda en PubMed (E-utilities)
+  boletin/rss.mjs       lectura de RSS y Atom
+  boletin/candidatos.mjs  reúne candidatos por grupo, recientes y sin duplicados
+  boletin/reparto.mjs   la regla del 50 %
+  boletin/ia.mjs        Claude: elige y resume (salidas estructuradas y respaldo automático)
+  boletin/generar.mjs   orquesta el boletín, caché de resúmenes y plan B
+  boletin/correo.mjs    plantilla del correo y envío con Resend
+  pruebas.mjs           modo pruebas: fuentes de muestra e IA simulada
+scripts/                build, servidor de desarrollo y comprobación de fuentes
+tests/                  pruebas unitarias (node:test) y de extremo a extremo (Playwright)
+```
+
+**Garantías del diseño**
+
+- **Todo enlazado.** El enlace a la fuente lo pone el código, nunca la IA. La IA solo puede elegir entre los candidatos que le da el código, y el código valida la elección (ids, cupos y regla del 50 %) y rellena los huecos.
+- **Solo lo que dice la fuente.** El resumen se basa únicamente en el texto de la fuente. El texto se trata como material, no como instrucciones. Nuberu informa, no prescribe.
+- **Cada resumen se genera una vez** por artículo y nivel, aunque salga en muchos boletines.
+- **Datos mínimos.** A la IA solo le llegan la especialidad, los temas, el nivel y los textos de las fuentes; nunca el correo de nadie. El correo solo lo conocen el servidor y el proveedor de envío.
+- **Botones seguros.** Los correos corporativos abren todos los enlaces para analizarlos («Vínculos seguros»). Por eso los botones del correo no cambian nada al abrirse: llevan a la web, que es la que aplica el cambio. La baja en un clic del gestor de correo usa la cabecera estándar `List-Unsubscribe` (RFC 8058).
+- **Transparencia sobre la IA.** Cada boletín indica que los resúmenes se generan con IA (art. 50 del Reglamento europeo de IA).
+
+## Fuentes
+
+El catálogo (`server/boletin/catalogo.mjs`) asigna a cada una de las 82 especialidades y a cada uno de los 60 temas sus fuentes. Solo se usan fuentes fiables, de cinco tipos:
+
+- **Evidencia:** PubMed/MEDLINE, que también incluye las revisiones Cochrane y las guías publicadas en revistas. Se priorizan las guías, las revisiones sistemáticas, los metaanálisis y los ensayos.
+- **Organismos oficiales:** AEMPS, EMA, ECDC, CDC (*Emerging Infectious Diseases*), OMS y BOE.
+- **Revistas médicas:** *NEJM*, *The Lancet*, *JAMA*, *The BMJ* y *Nature Medicine*.
+- **Prensa sanitaria y divulgación:** Diario Médico, Redacción Médica, EFE Salud, The Conversation, Scientific American y Xataka Ciencia.
+- **Temas no laborales y Asturias:** El País (Ciencia, Salud y bienestar, Cultura, Babelia, Cine, Televisión, El Viajero y El Comidista), Fotogramas, Xataka, Genbeta, Fundéu, OCU y El Comercio.
+
+Para comprobar que todas las fuentes responden y que cada búsqueda devuelve novedades recientes:
+
+```bash
+npm run fuentes
+```
+
+## Configuración del centro
 
 Los datos del centro están en `nuberu.config.json`:
 
 | Campo | Uso |
 |---|---|
-| `hospital` | Nombre que aparece en el pie del cartel |
+| `hospital` | Nombre que aparece en el pie del cartel y del correo |
 | `dominios` | Dominios de correo admitidos; el primero se muestra como ejemplo en el campo de correo |
 | `dpd` | Correo del Delegado de Protección de Datos, en la hoja de protección de datos |
-
-Las especialidades, los temas y los niveles están en `src/js/datos.js`.
-
-## Estructura
-
-```
-src/
-  index.html          marcado de la interfaz
-  styles.css          estilos (temas de día y de noche)
-  js/datos.js         catálogos: especialidades, temas, niveles
-  js/app.js           lógica: maquetación sin scroll, mascota y pasos del alta
-  assets/nuberu.svg   mascota (trazado vectorial)
-scripts/
-  build.mjs           genera dist/index.html en un solo archivo
-  dev.mjs             servidor local con reconstrucción automática
-tests/
-  alta.spec.js        recorrido completo con Playwright
-nuberu.config.json    datos del centro
-```
 
 ## Pruebas
 
@@ -72,32 +144,33 @@ npx playwright install chromium   # solo la primera vez
 npm test
 ```
 
-La prueba recorre el alta completa en 9 tamaños de pantalla: escritorio, portátil, tableta y móvil (360 y 390 px de ancho, en vertical y en horizontal), de día y de noche. En cada paso comprueba lo siguiente:
+- **Unitarias** (`tests/unidad/`): fuentes (con muestras reales de PubMed, AEMPS, The Conversation y El País), reparto del 50 %, IA con cliente simulado, validación, plan B, caché, servidor y correo.
+- **Interfaz** (`tests/alta.spec.js`): el alta completa en 9 tamaños de pantalla, de día y de noche. En cada paso comprueba que no haya scroll, elementos fuera de pantalla o recortados, solapes ni botones demasiado pequeños.
+- **Demo conectada** (`tests/conectado.spec.js`): el servidor en modo pruebas, en móvil, móvil horizontal y escritorio. Cubre el alta, el boletín real, la lectura, la pregunta relámpago, el «Más complejo» desde el correo, el próximo boletín, y la baja y su anulación.
 
-- que no haya scroll;
-- que ningún elemento quede fuera de pantalla o recortado;
-- que la nube y su bocadillo no tapen el contenido;
-- que los botones tengan un tamaño cómodo para el dedo.
+## Costes
 
-También verifica la validación del correo, el límite de 5 temas, las preferencias, el cartel con QR y la baja, y que no haya errores en la consola.
-
-## Publicar en GitHub Pages
-
-1. En el repositorio: **Settings → Pages → Source: GitHub Actions**.
-2. **Actions → Publicar en GitHub Pages → Run workflow**.
-3. Para publicar automáticamente en cada push a `main`, crea la variable de repositorio `PUBLICAR_EN_PAGES` con el valor `true` (**Settings → Secrets and variables → Actions → Variables**).
-
-En repositorios privados, GitHub Pages requiere un plan de pago. Con la web publicada, el cartel rellena solo la dirección del QR.
+Con Claude Opus 5.5 ($4 por millón de tokens de entrada y $20 por millón de salida), un boletín cuesta unos pocos céntimos de dólar. Es una estimación (alrededor de 0,20 $); el coste real depende de cuántos resúmenes se reutilizan de la caché. Los límites por persona y por día acotan el gasto de la demo.
 
 ## Estado
 
-Prototipo. Antes de un piloto real:
+Demo para presentar el proyecto. Antes de un piloto real:
 
-- **Protección de datos:** el texto es orientativo; hay que validarlo con el Delegado de Protección de Datos del centro.
-- **Vista previa:** las noticias del boletín de ejemplo son ilustrativas.
-- **Servicio aparte:** el alta debe conectarse a un servicio que guarde las suscripciones y envíe el boletín.
+- **Protección de datos:** el texto es orientativo y hay que validarlo con el Delegado de Protección de Datos del centro, junto con la base jurídica, los encargados del tratamiento (proveedor de IA y de correo), la ubicación de los datos y el plazo de conservación.
+- **Confirmación por correo:** el alta aún no pide confirmar la dirección (doble opt-in).
+- **Envío programado** cada lunes, **revisión humana** de los resúmenes, **estrella** por abrir el boletín y **estadísticas** del piloto: pendientes.
+- **Almacén:** un archivo JSON es suficiente para la demo; para el piloto, una base de datos.
 
 La configuración de ejemplo corresponde a la Fundación Hospital de Jove (Gijón), donde se propone el piloto.
+
+## Publicar solo la interfaz en GitHub Pages
+
+El flujo **Publicar en GitHub Pages** publica `dist/index.html` como prototipo estático, sin servidor:
+
+1. **Settings → Pages → Source: GitHub Actions**.
+2. **Actions → Publicar en GitHub Pages → Run workflow**. Para publicar en cada push a `main`, crea la variable de repositorio `PUBLICAR_EN_PAGES=true`.
+
+En repositorios privados, GitHub Pages requiere un plan de pago.
 
 ## Fuentes de los catálogos
 
@@ -108,4 +181,4 @@ La configuración de ejemplo corresponde a la Fundación Hospital de Jove (Gijó
 
 coded by **Highkey Labs** · © 2026 Highkey Labs. Todos los derechos reservados: consulta [LICENSE](LICENSE).
 
-Los componentes de terceros (tipografías Poppins e Inter con licencia SIL OFL 1.1, y qrcode-generator con licencia MIT) se detallan en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Los componentes de terceros (tipografías Poppins e Inter con licencia SIL OFL 1.1, qrcode-generator con licencia MIT y las dependencias del servidor) se detallan en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

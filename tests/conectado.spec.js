@@ -1,0 +1,103 @@
+// Demo conectada: alta → boletín real en el móvil (de 3 en 3) → lectura y pregunta relámpago → enlaces del correo
+// (más complejo, baja y anulación). El servidor corre en modo pruebas: fuentes de muestra e IA simulada.
+import { test, expect } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { revisar } from './revisar.js';
+
+const BUZON = path.join(process.env.NUBERU_E2E_DATOS, 'correos');
+function ultimoCorreo(para) {
+  const txt = readdirSync(BUZON).filter(f => f.endsWith('.txt')).sort().reverse().map(f => readFileSync(path.join(BUZON, f), 'utf8')).find(t => t.startsWith(`Para: ${para}`));
+  if (!txt) throw new Error(`no hay correo para ${para}`);
+  return txt;
+}
+const innerWidthDe = info => info.project.use.viewport.width;
+const enlace = (txt, etiqueta) => txt.match(new RegExp(`${etiqueta}: (\\S+)`))[1];
+
+test('demo conectada de principio a fin', async ({ page, request }, info) => {
+  const correo = `e2e.${info.project.name}@hospitaldejove.com`;
+  const errores = [];
+  page.on('console', m => m.type() === 'error' && errores.push(m.text()));
+  page.on('pageerror', e => errores.push(String(e)));
+  const esperar = ms => page.waitForTimeout(ms);
+  const sinProblemas = async paso => expect.soft(await revisar(page, paso), `maquetación: ${paso}`).toEqual([]);
+
+  await page.goto('/?dia'); await esperar(1500);
+  await page.fill('#email', correo); await page.click('#consentWrap .box');
+  await page.click('#p-email button[type=submit]'); await esperar(1300);
+  await page.click('#seg button[data-prof=enf]'); await esperar(400);
+  await page.fill('#q', 'laborat'); await page.press('#q', 'Enter'); await esperar(1500);
+  for (let i = 0; i < 2; i++) { await page.click('#topicGrid .chip.topic:not(.incl):not([hidden])[aria-pressed=false] >> nth=0'); await esperar(150); }
+  await page.click('#toLevel'); await esperar(1300);
+  await page.click('#subscribe');
+  await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
+
+  await test.step('el boletín real aparece en el móvil, de 3 en 3', async () => {
+    await expect(page.locator('#screen .news')).toHaveCount(3, { timeout: 20_000 });
+    await expect(page.locator('#screen .news').first()).toContainText('Prueba:');
+    await expect(page.locator('#screen .ml-hi')).toContainText('10 novedades');
+    await esperar(800); await sinProblemas('boletín real');
+    await expect(page.locator('#previewBox .cap')).toHaveText('Tu boletín de esta semana');
+    const geo = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const tel = r('#phone'), cab = r('#doneHead'), cap = r('#previewBox .cap');
+      return { hueco: tel.left - cab.right, rotulo: tel.top - cap.bottom };
+    });
+    if (innerWidthDe(info) >= 900) expect(geo.hueco, 'el móvil queda cerca del texto, sin un hueco enorme en medio').toBeLessThan(260);
+    expect(geo.rotulo, 'el rótulo va justo encima del móvil').toBeLessThan(40);
+    const primero = await page.locator('#screen .news b').first().textContent();
+    await page.click('#screen [data-act=mas]'); await esperar(500);
+    await expect(page.locator('#screen .ml-more')).toContainText('7–9 de 10');
+    expect(await page.locator('#screen .news b').first().textContent()).not.toBe(primero);
+  });
+
+  await test.step('lectura de una noticia y pregunta relámpago', async () => {
+    await page.click('#screen .news >> nth=0'); await esperar(500);
+    await expect(page.locator('#nota')).toHaveClass(/on/);
+    await expect(page.locator('#nota a.btn')).toHaveAttribute('href', /^https:\/\//);
+    await expect(page.locator('#nota a.btn')).toHaveAttribute('rel', /noreferrer/);
+    expect(await page.evaluate(() => { const r = document.querySelector('#notaSheet').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), 'la hoja cabe').toBe(true);
+    await page.keyboard.press('Escape'); await esperar(400);
+    await page.click('#screen [data-act=quiz]'); await esperar(500);
+    await expect(page.locator('#nota .opc')).toHaveCount(3);
+    await page.click('#nota .opc >> nth=0');
+    await expect(page.locator('#nota .explica')).toBeVisible();
+    await expect(page.locator('#nota .opc.ok')).toHaveCount(1);
+    await page.keyboard.press('Escape'); await esperar(400);
+  });
+
+  await test.step('el cartel apunta a la dirección pública, sin ?dia ni ?noche', async () => {
+    await page.click('#openPoster'); await esperar(600);
+    await expect(page.locator('#pUrl')).toHaveValue(new URL('/', page.url()).href);
+    await page.keyboard.press('Escape'); await esperar(400);
+  });
+
+  const txt = ultimoCorreo(correo);
+  const token = new URL(enlace(txt, 'Más complejo')).searchParams.get('t');
+  const suscripcion = async () => (await (await request.get(`/api/suscripcion?t=${token}`)).json()).suscripcion;
+
+  await test.step('«Más complejo» desde el correo: cambia el nivel y genera el próximo boletín', async () => {
+    await page.goto(enlace(txt, 'Más complejo')); await esperar(1500);
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'prefs');
+    await expect(page.locator('#toastText')).toContainText('Tormenta');
+    expect(page.url()).not.toContain('t=');
+    expect((await suscripcion()).nivel).toBe(2);
+    await sinProblemas('preferencias desde el correo');
+    await expect(page.locator('#toPreview')).toHaveText('Ver el próximo boletín');
+    await page.click('#toPreview');
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
+    await expect(page.locator('#screen .news').first()).toContainText('nivel Tormenta', { timeout: 20_000 });
+  });
+
+  await test.step('baja desde el correo y anulación', async () => {
+    await page.goto(enlace(txt, 'Darte de baja')); await esperar(1500);
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'bye');
+    await expect.poll(async () => (await suscripcion()).activa).toBe(false);
+    await sinProblemas('baja desde el correo');
+    await page.click('#undo'); await esperar(1200);
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
+    await expect.poll(async () => (await suscripcion()).activa).toBe(true);
+  });
+
+  expect(errores, 'errores en la consola').toEqual([]);
+});
