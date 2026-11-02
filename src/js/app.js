@@ -60,7 +60,8 @@ const KIND = { email: 'hero', bye: 'hero', spec: 'compact', topics: 'compact', l
 const nice = n => (n || '').replace(/\s*\(.*\)$/, '');
 const short = n => nice(n).replace(/^Enfermería Obstétrico-Ginecológica$/, 'Matrona').replace(/^Enfermería (de |del )?/, 'Enf. $1');
 const overlaps = topic => S.spec && OVERLAP.some(([re, t]) => t === topic && re.test(norm(S.spec)));
-const buzz = p => { try { if (!reduce && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+// solo tras un primer toque: antes, Chrome bloquea la vibración y lo anota como error (p. ej. al entrar desde un enlace del correo)
+const buzz = p => { try { if (!reduce && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch (e) {} };
 
 /* ---------------- tamaño útil: teclado y zonas seguras ---------------- */
 let SAFE = { t: 0, b: 0, l: 0, r: 0 };

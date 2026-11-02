@@ -15,7 +15,7 @@ const innerWidthDe = info => info.project.use.viewport.width;
 const enlace = (txt, etiqueta) => txt.match(new RegExp(`${etiqueta}: (\\S+)`))[1];
 
 test('demo conectada de principio a fin', async ({ page, request }, info) => {
-  const correo = `e2e.${info.project.name}@hospitaldejove.com`;
+  const correo = `e2e.${info.project.name}.${info.repeatEachIndex}.${Date.now()}@hospitaldejove.com`; // único: repetir la prueba no choca con un alta anterior
   const errores = [];
   page.on('console', m => m.type() === 'error' && errores.push(m.text()));
   page.on('pageerror', e => errores.push(String(e)));
