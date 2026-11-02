@@ -49,7 +49,7 @@ const S = {
   step: 'email', email: '', consent: false, prof: 'med', q: '', spec: null, topics: [], cat: 'clinica', level: 1,
   subscribed: true, edit: null, snap: null, night: false, reason: null,
   page: { spec: 0, topic: 0 }, pages: { spec: [], topic: [] },
-  token: null, boletin: null, generando: null, pagina: 0,   // modo conectado (servidor.js)
+  token: null, boletin: null, generando: null, inicio: 0,   // modo conectado (servidor.js)
 };
 const app = $('#app'), mascot = $('#mascot'), bubble = $('#bubble'), bubbleText = $('#bubbleText');
 const unscroll = el => el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }, { passive: true });
@@ -121,18 +121,21 @@ function geometry() {
     return g;
   }
   if (kind === 'hero') {
-    const gap = Math.max(16, H * 0.03);
-    let mw = Math.min(H * (S.step === 'bye' ? 0.30 : 0.42) / RATIO, avW * 0.74, 420), mh = mw * RATIO;
-    const bubbleRoom = H < 520 ? 0 : 64;
+    // en el móvil en vertical, la nube más contenida: el formulario es lo importante (y el teclado le quita sitio)
+    const movil = W < 560 && H > W, gap = Math.max(16, H * 0.03);
+    let mw = Math.min(H * (S.step === 'bye' ? 0.30 : movil ? 0.27 : 0.42) / RATIO, avW * (movil ? 0.62 : 0.74), 420), mh = mw * RATIO;
+    g.bmode = W >= 640 ? 'tbl' : 'tb'; g.bw = Math.min(280, avW);
+    g.hideBubble = H < 430;
+    // con el bocadillo encima de la nube (pantallas estrechas), se centra el conjunto entero: bocadillo, nube y formulario
+    const arriba = W < 640 && !g.hideBubble ? bubbleHeight(g.bw, false) + 12 : 0;
+    const bubbleRoom = H < 520 ? 0 : Math.max(64, arriba);
     mh = clamp(availH - gap - nat - bubbleRoom, 46, mh); mw = mh / RATIO;
-    const total = mh + gap + nat;
-    g.my = T + Math.max(0, (availH - total) / 2 - H * 0.01);
+    const total = arriba + mh + gap + nat;
+    g.my = T + arriba + Math.max(0, (availH - total) / 2 - H * 0.01);
     if (bubbleRoom && W < 640) g.my = Math.max(g.my, T + bubbleRoom - 6);
     g.mw = mw; g.mh = mh; g.mx = (W - mw) / 2;
     g.pt = g.my + mh + gap; g.ph = nat;
     g.pw = Math.min(W < 560 ? avW : 640, avW); g.pl = (W - g.pw) / 2;
-    g.bmode = W >= 640 ? 'tbl' : 'tb'; g.bw = Math.min(280, avW);
-    g.hideBubble = H < 430;
     return g;
   }
   if (kind === 'done' && W >= 900) {
@@ -739,6 +742,12 @@ function layoutDone(g) {
   requestAnimationFrame(scalePhone);
 }
 function scalePhone() {
+  // móvil en vertical: sin marco ni escala, el boletín a tamaño de lectura (lo maqueta el CSS de .p-done.narrow)
+  if (P.done.classList.contains('narrow')) {
+    $('#previewBox .cap').style.top = '0px';
+    if (ONLINE.activo && S.boletin && !S.generando) renderPreviewReal();
+    return;
+  }
   const box = $('#previewBox'); const w = box.clientWidth, h = box.clientHeight - 18;
   // si el móvil entero quedaría diminuto, se acorta la pantalla (las noticias se funden) para ganar tamaño de letra
   let ph = 620, k = Math.min(w / 320, h / ph);
@@ -747,6 +756,7 @@ function scalePhone() {
   phone.style.setProperty('--k', kk.toFixed(3));
   phone.style.setProperty('--phh', Math.round(ph) + 'px');
   $('#previewBox .cap').style.top = Math.max(0, box.clientHeight / 2 + 9 - ph * kk / 2 - 20) + 'px';
+  if (ONLINE.activo && S.boletin && !S.generando) renderPreviewReal(); // con el tamaño ya fijado, solo las noticias que caben enteras
 }
 function renderPreview() {
   if (ONLINE.activo && (S.generando || S.boletin)) { renderPreviewReal(); return; }

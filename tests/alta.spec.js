@@ -24,6 +24,19 @@ test('alta completa, sin scroll ni solapes', async ({ page, modo }) => {
   await esperar(1500);
   await sinProblemas('correo');
 
+  await test.step('portada en el móvil: nube contenida y conjunto centrado', async () => {
+    const g = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const nube = r('#cloud'), bub = r('#bubble'), hint = r('#emailHint'), pie = r('#foot');
+      const arriba = Math.min(nube.top, getComputedStyle(document.querySelector('#bubble')).visibility === 'hidden' ? nube.top : bub.top);
+      return { W: innerWidth, H: innerHeight, nube: nube.height, hueco: arriba - Math.abs(pie.top - hint.bottom) };
+    });
+    if (g.W < 560 && g.H > g.W) {
+      expect(g.nube, 'la nube no domina la pantalla').toBeLessThanOrEqual(g.H * 0.3);
+      expect(Math.abs(g.hueco), 'mismo hueco arriba y abajo').toBeLessThanOrEqual(g.H * 0.1);
+    }
+  });
+
   await test.step('validación del correo y consentimiento', async () => {
     await enviar(); await esperar(450);
     await expect(page.locator('#emailHint')).toHaveText('Introduzca su correo corporativo para continuar.');
@@ -49,6 +62,15 @@ test('alta completa, sin scroll ni solapes', async ({ page, modo }) => {
 
   await test.step('temas (máximo 5)', async () => {
     await sinProblemas('temas');
+    // las categorías, en azul claro (la abierta, en azul): no se confunden con los temas que se eligen
+    const c = await page.evaluate(() => {
+      const rgb = el => getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number);
+      return { cat: rgb(document.querySelector('#tabs .tab[aria-selected=false]')), abierta: rgb(document.querySelector('#tabs .tab[aria-selected=true]')),
+        tema: rgb(document.querySelector('#topicGrid .chip.topic[aria-pressed=false]')) };
+    });
+    expect(c.cat, 'categoría ≠ tema').not.toEqual(c.tema);
+    expect(c.cat[2] - c.cat[0], 'categoría azulada').toBeGreaterThanOrEqual(10);
+    expect(c.abierta[2] - c.abierta[0], 'categoría abierta en azul').toBeGreaterThanOrEqual(120);
     const elegir = async n => {
       for (let i = 0; i < n; i++) {
         const c = await page.$('#topicGrid .chip.topic:not(.incl):not([hidden])[aria-pressed=false]');
