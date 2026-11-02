@@ -24,5 +24,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: informe-playwright
-          path: playwright-report/
+          path: |
+            playwright-report/
+            playwright-report-conectado/
           retention-days: 14

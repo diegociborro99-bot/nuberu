@@ -4,9 +4,14 @@ node_modules/
 # generado por el build (lo publica el flujo de GitHub Pages)
 dist/
 
+# datos de la demo (suscripciones, boletines y buzón local) y secretos
+datos/
+.env
+
 # Playwright
 test-results/
 playwright-report/
+playwright-report-conectado/
 blob-report/
 playwright/.cache/
 

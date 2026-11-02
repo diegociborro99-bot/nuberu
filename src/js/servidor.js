@@ -1,0 +1,231 @@
+/* Nuberu · modo conectado. Si la página la sirve el servidor de Nuberu (npm start), el alta se guarda,
+   el boletín se genera de verdad (PubMed y fuentes fiables + IA) y llega por correo; los botones del correo
+   abren esta página con ?t=…&accion=… y es ella la que aplica el cambio (la baja, con un clic de confirmación).
+   Abierta como archivo (sin servidor),
+   la interfaz sigue funcionando como prototipo. El build concatena este archivo después de app.js. */
+const ONLINE = { activo: false, ia: false, correo: false };
+const CLAVE_TOKEN = 'nuberu.t';
+const FRASES = { cola: 'Voy a por tus novedades…', buscando: 'Buscando en PubMed y en fuentes fiables…', eligiendo: 'Eligiendo las mejores para ti…',
+  resumiendo: 'Resumiéndolas a tu nivel…', enviando: 'Te lo envío al correo…' };
+const PASOS = ['buscando', 'eligiendo', 'resumiendo', 'enviando'];
+let sondeo = null, vuelta = 0, cambios = Promise.resolve();
+
+// el token viaja en una cabecera, no en la dirección (así no queda en los registros de los proxies)
+async function api(metodo, ruta, cuerpo) {
+  const headers = {};
+  if (cuerpo) headers['content-type'] = 'application/json';
+  if (S.token) headers['x-nuberu-token'] = S.token;
+  const op = { method: metodo, headers, body: cuerpo ? JSON.stringify(cuerpo) : undefined };
+  if (window.AbortSignal && AbortSignal.timeout) op.signal = AbortSignal.timeout(20000);
+  let r;
+  try { r = await fetch(ruta, op); } catch (e) { throw new Error('No se ha podido conectar con Nuberu. Revisa la conexión.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error || 'No se ha podido completar la operación.'); e.status = r.status; throw e; }
+  return d;
+}
+// el token va en la sesión del navegador (no en localStorage): en un ordenador compartido no queda guardado
+function guardarToken(t) { try { if (t) sessionStorage.setItem(CLAVE_TOKEN, t); else sessionStorage.removeItem(CLAVE_TOKEN); } catch (e) {} }
+function leerToken() { try { return sessionStorage.getItem(CLAVE_TOKEN); } catch (e) { return null; } }
+function olvidarSesion() { clearTimeout(sondeo); vuelta++; Object.assign(S, { token: null, boletin: null, generando: null, pagina: 0 }); guardarToken(null); }
+function aplicarSuscripcion(s) { Object.assign(S, { email: s.email, prof: s.prof, spec: s.especialidad, topics: [...s.temas], level: s.nivel, subscribed: s.activa, reason: s.motivo }); }
+
+/** Al arrancar: ¿hay servidor? ¿se llega desde un enlace del correo? Devuelve { accion, b } o null (empezar por el alta). */
+async function conectar() {
+  if (!/^https?:$/.test(location.protocol)) return null;
+  try {
+    const e = await api('GET', '/api/estado');
+    Object.assign(ONLINE, { activo: true, ia: !!e.ia, correo: !!e.correo });
+    if (Array.isArray(e.dominios) && e.dominios.length) DOMAINS.splice(0, DOMAINS.length, ...e.dominios);
+  } catch (e) { return null; }
+  const qs = new URLSearchParams(location.search), t = qs.get('t') || leerToken(), enlace = { accion: qs.get('accion'), b: qs.get('b') };
+  // se quita el token de la barra de direcciones (y no viaja como Referer a las fuentes)
+  if (qs.has('t') || qs.has('accion')) { ['t', 'accion', 'b'].forEach(k => qs.delete(k)); history.replaceState(null, '', location.pathname + (qs.toString() ? `?${qs}` : '') + location.hash); }
+  if (!t) return null;
+  try {
+    S.token = t;
+    const d = await api('GET', '/api/suscripcion');
+    guardarToken(t); aplicarSuscripcion(d.suscripcion); S.boletin = d.boletin;
+    return enlace;
+  } catch (e) { S.token = null; guardarToken(null); return null; }
+}
+
+function entrarConEnlace({ accion, b }) {
+  if (accion === 'baja') {
+    // se pide un clic: los filtros del correo corporativo abren los enlaces (algunos, con JavaScript) y no deben dar de baja a nadie
+    if (!S.subscribed) { go('bye'); say('Ya estabas de baja. Si cambias de idea, aquí me tienes.'); return; }
+    go('prefs'); say('¿Te das de baja? Confírmalo con «Darse de baja».');
+    setTimeout(() => { const b = $('#unsub'); b.classList.remove('llamada'); void b.offsetWidth; b.classList.add('llamada'); }, 700);
+    return;
+  }
+  if (!S.subscribed) { go('bye'); say('Ahora mismo no recibes el boletín. ¿Te vuelves a apuntar?'); return; }
+  if (accion === 'mas-complejo' || accion === 'mas-sencillo') {
+    const d = accion === 'mas-complejo' ? 1 : -1, nl = clamp(S.level + d, 0, 2);
+    go('prefs');
+    if (nl === S.level) { say(d > 0 ? '¡Ya estás en Tormenta, el nivel máximo!' : '¡Ya estás en Orbayu, lo más sencillo!'); return; }
+    S.level = nl; sincronizar({ nivel: nl }); renderPrefs(); computeFit('prefs'); layout();
+    toast(`Nivel cambiado a ${LEVELS[nl].n}. Se aplicará en el próximo boletín.`); say(LEVELS[nl].say);
+    return;
+  }
+  if (accion === 'anadir-tema') { startEdit('topics'); go('topics'); say('¿Qué tema añadimos?'); return; }
+  if (accion === 'preferencias') { go('prefs'); say('Aquí mandas tú.'); return; }
+  go('done');
+  if (accion === 'pregunta') setTimeout(() => abrirPregunta(b), 700);
+  else say('¡Hola de nuevo! Aquí tienes tu último boletín.');
+}
+
+/* ---------- guardar cambios en el servidor ---------- */
+// los cambios se envían en orden, uno detrás de otro (dos toques rápidos no llegan al revés)
+function enOrden(fn) { cambios = cambios.then(fn).catch(e => toast(e.message)); return cambios; }
+function sincronizar(datos) {
+  if (!ONLINE.activo || !S.token) return;
+  enOrden(() => api('PATCH', '/api/suscripcion', datos));
+}
+function sincronizarEstado(accion, extra) {
+  if (!ONLINE.activo || !S.token) return;
+  enOrden(() => api('POST', `/api/suscripcion/${accion}`, extra || {}));
+}
+
+/* ---------- alta y generación ---------- */
+async function suscribirOnline() {
+  const btn = $('#subscribe'); if (btn.disabled) return;
+  btn.disabled = true; buzz(8); say('Un segundo, que te apunto…');
+  try {
+    const r = await api('POST', '/api/suscripciones', { email: S.email, consentimiento: true, prof: S.prof, especialidad: S.spec, temas: S.topics, nivel: S.level });
+    if (r.existente) { toast(r.mensaje); say('¡Ya nos conocíamos! Te he mandado un enlace a tu correo.'); wink(); buzz(10); return; }
+    S.token = r.token; guardarToken(r.token); S.subscribed = true; S.boletin = null;
+    buzz([10, 30, 10, 30, 20]);
+    if (r.trabajo) { S.generando = { fase: 'cola' }; seguirTrabajo(r.trabajo); }
+    go('done');
+    setTimeout(() => { hop(true); happy(); confetti(); say(r.trabajo ? '¡Apuntado! Voy a por tus primeras novedades…' : (r.aviso || '¡Hecho! Te escribo el lunes.')); }, 380);
+  } catch (e) { toast(e.message); shake(); buzz(30); say('Uy, no he podido apuntarte. Prueba otra vez.'); }
+  finally { btn.disabled = false; }
+}
+
+/** ¿Las preferencias actuales son distintas de las del último boletín? Entonces «Ver el próximo boletín» genera uno nuevo. */
+function boletinDesfasado() {
+  const b = S.boletin;
+  return !!b && (b.nivel !== S.level || b.especialidad !== S.spec || b.temas.join('|') !== S.topics.join('|'));
+}
+function etiquetaVerBoletin() { $('#toPreview').textContent = ONLINE.activo && boletinDesfasado() ? 'Ver el próximo boletín' : 'Ver el boletín'; }
+
+async function generarSiguiente() {
+  if (S.generando) { go('done'); say('Ya estoy preparándolo…'); return; }
+  try {
+    await cambios;
+    const r = await api('POST', '/api/boletines', {});
+    S.generando = { fase: 'cola' }; seguirTrabajo(r.trabajo);
+    buzz(8); go('done'); say('Te preparo el próximo boletín con tus cambios…');
+  } catch (e) { toast(e.message); say('Ahora mismo no puedo prepararlo.'); }
+}
+
+function seguirTrabajo(id) {
+  clearTimeout(sondeo);
+  const mia = ++vuelta, vigente = () => mia === vuelta;
+  S.generando = S.generando || { fase: 'cola' }; S.pagina = 0;
+  if (S.step === 'done') renderPreview();
+  const limite = Date.now() + 10 * 60e3;
+  const terminar = ok => { S.generando = null; weather(-1); if (S.step === 'done') { renderPreview(); layout(); } if (!ok) { shake(); say('Uy, no he podido preparar el boletín. Prueba otra vez en un momento.'); } };
+  const paso = async () => {
+    if (!vigente()) return;
+    let d;
+    try { d = await api('GET', `/api/trabajos/${encodeURIComponent(id)}`); }
+    catch (e) { if (!vigente()) return; if (e.status === 404 || Date.now() > limite) terminar(false); else sondeo = setTimeout(paso, 1500); return; }
+    if (!vigente()) return;
+    if (d.estado === 'en-curso') {
+      const antes = S.generando && S.generando.fase;
+      S.generando = { fase: d.fase, detalle: d.detalle };
+      if (d.fase !== antes && FRASES[d.fase]) { say(FRASES[d.fase]); if (d.fase === 'buscando') weather(0); }
+      if (S.step === 'done') renderPreview();
+      sondeo = Date.now() > limite ? (terminar(false), null) : setTimeout(paso, 700);
+      return;
+    }
+    if (d.estado !== 'listo') { terminar(false); return; }
+    S.boletin = d.boletin; S.pagina = 0; terminar(true);
+    hop(true); happy(); buzz([10, 30, 10]);
+    const e = d.envio || {};
+    say(e.ok && !e.simulado ? `¡Listo! Te lo he enviado a ${S.email}.` : e.ok ? '¡Listo! Aquí lo tienes (sin correo configurado, queda en el buzón de pruebas).' : 'Aquí lo tienes. El correo no ha podido salir, pero lo puedes leer aquí.');
+  };
+  sondeo = setTimeout(paso, 400);
+}
+
+/* ---------- el boletín real en el móvil de la vista previa ---------- */
+const POR_PAGINA = 3;
+const fuenteCorta = f => String(f || '').replace(/^PubMed · .*/, 'PubMed');
+function fechaBoletin(iso) {
+  const d = new Date(iso);
+  const s = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+  return `${s.charAt(0).toUpperCase()}${s.slice(1)} · ${d.toTimeString().slice(0, 5)}`;
+}
+function renderPreviewReal() {
+  const sc = $('#screen');
+  $('#previewBox .cap').textContent = S.generando ? 'Preparando tu boletín' : 'Tu boletín de esta semana';
+  if (S.generando) {
+    const i = Math.max(0, PASOS.indexOf(S.generando.fase)), det = S.generando.detalle;
+    const pos = S.generando.fase === 'cola' && det && det.posicion;
+    const textos = [pos ? `En cola: ${pos === 1 ? 'eres la siguiente persona' : `${pos - 1} por delante`}` : 'Buscando en PubMed y fuentes fiables', 'Eligiendo las mejores para ti', `Resumiendo a nivel ${LEVELS[S.level].n}${det && det.total ? ` · ${det.hechos}/${det.total}` : ''}`, 'Enviándolo a tu correo'];
+    sc.innerHTML = `<div class="notch"></div><div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal</b><span>Preparando tu boletín…</span></div></div></div>
+      <div class="ml-gen" role="status"><ol>${textos.map((t, k) => `<li class="${k < i ? 'ok' : k === i ? 'on' : ''}"><span class="dot">${k < i ? ICON.check : ''}</span>${esc(t)}</li>`).join('')}</ol>
+      <p>Nuberu está leyendo las novedades de esta semana para ti.</p></div>`;
+    return;
+  }
+  const b = S.boletin, k = b.items.length, pags = Math.max(1, Math.ceil(k / POR_PAGINA));
+  S.pagina = Math.min(S.pagina || 0, pags - 1);
+  const ini = S.pagina * POR_PAGINA, nEsp = b.items.filter(n => n.grupo === 'especialidad').length, esp = esc(nice(b.especialidad));
+  sc.innerHTML = `<div class="notch"></div>
+    <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal</b><span>${fechaBoletin(b.creado)}</span></div></div>
+    <div class="ml-hi">¡Hola! Esta semana te traigo <b>${k} novedades</b>${nEsp < k ? `: ${nEsp} de ${esp} y ${k - nEsp} de tus temas.` : ` de ${esp}.`}</div>
+    <div class="ml-tags"><span>Nivel: ${LEVELS[b.nivel].n}</span>${b.temas.slice(0, 1).map(x => `<span class="o">${esc(x)}</span>`).join('')}${b.temas.length > 1 ? `<span class="o">+${b.temas.length - 1} temas</span>` : ''}</div></div>
+    <div class="ml-list real">${b.items.slice(ini, ini + POR_PAGINA).map((n, j) => `<div class="news" role="button" tabindex="0" data-leer="${ini + j}" aria-label="Leer: ${esc(n.titular)}">
+      <div class="m"><i class="${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</i><em>${esc(n.tipo)} · ${esc(fuenteCorta(n.fuente))} · ${n.minutos} min</em></div>
+      <b>${esc(n.titular)}</b><p>${esc(n.resumen)}</p><div class="src">${n.sinIA ? 'Texto de la fuente, sin resumir · ' : ''}Leer más →</div></div>`).join('')}</div>
+    <div class="ml-bottom">${pags > 1 ? `<button type="button" class="ml-more" data-act="mas">${S.pagina < pags - 1 ? `Ver más · ${ini + POR_PAGINA + 1}–${Math.min(k, ini + 2 * POR_PAGINA)} de ${k} →` : 'Volver al principio ↺'}</button>` : ''}
+    ${b.pregunta ? `<button type="button" class="ml-quiz" data-act="quiz">${ICON.bolt}Pregunta relámpago: ¿te atreves?</button>` : ''}
+    <div class="ml-btns ml-pulse">
+      <button type="button" data-act="up" ${S.level === 2 ? 'disabled style="opacity:.5"' : ''}>${ICON.up}Más complejo</button>
+      <button type="button" data-act="down" ${S.level === 0 ? 'disabled style="opacity:.5"' : ''}>${ICON.down}Más sencillo</button>
+      <button type="button" class="o" data-act="add">${ICON.plus}Añadir tema</button></div>
+    <div class="ml-foot">${b.modo === 'ia' ? 'Resúmenes generados con IA a partir de las fuentes enlazadas.' : 'Esta semana, textos de las fuentes sin resumir.'}<br><button type="button" data-act="unsub">Darte de baja</button></div></div>`;
+  $$('#screen [data-act]').forEach(x => x.addEventListener('click', () => previewAction(x.dataset.act)));
+  $$('#screen [data-leer]').forEach(x => {
+    const abrir = () => abrirNoticia(b.items[+x.dataset.leer]);
+    x.addEventListener('click', abrir);
+    x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+  });
+}
+function pasarPagina() {
+  const pags = Math.ceil(S.boletin.items.length / POR_PAGINA);
+  S.pagina = (S.pagina + 1) % pags; renderPreview();
+  anim($('#screen .ml-list'), [{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+
+/* ---------- hoja de lectura y pregunta relámpago ---------- */
+const enlaceSeguro = u => (/^https?:\/\//i.test(u || '') ? u : null);
+function abrirNoticia(n) {
+  if (!n) return;
+  const u = enlaceSeguro(n.url);
+  $('#notaSheet').innerHTML = `<div class="nm"><span class="tag ${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</span><span>${esc(n.tipo)} · ${esc(n.fuente)}${n.fecha ? ` · ${esc(n.fecha.split('-').reverse().join('/'))}` : ''}</span></div>
+    <h3 id="t-nota">${esc(n.titular)}</h3><p class="cuerpo">${esc(n.resumen)}</p>
+    ${n.sinIA ? '<p class="fine">Texto original de la fuente, sin resumir.</p>' : `<p class="fine">Resumen generado con IA a partir de la fuente, a nivel ${LEVELS[S.boletin ? S.boletin.nivel : S.level].n}. Nuberu informa, no prescribe.</p>`}
+    <div class="row">${u ? `<a class="btn primary" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Leer la fuente original</a>` : ''}<button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
+  buzz(6); openOverlay('nota');
+}
+async function abrirPregunta(id) {
+  let b = S.boletin;
+  if (id && (!b || b.id !== id) && S.token) { try { b = (await api('GET', `/api/boletines/${encodeURIComponent(id)}`)).boletin; } catch (e) { b = S.boletin; } }
+  const p = b && b.pregunta; if (!p) { say('Esta semana no hay pregunta relámpago.'); return; }
+  const noticia = b.items.find(n => n.id === p.id);
+  const sh = $('#notaSheet');
+  sh.innerHTML = `<div class="nm"><span class="tag o">${ICON.bolt}Pregunta relámpago</span></div><h3 id="t-nota">${esc(p.enunciado)}</h3>
+    <div class="opciones" role="group" aria-label="Opciones">${p.opciones.map((o, i) => `<button type="button" class="opc" data-i="${i}">${esc(o)}</button>`).join('')}</div>
+    <p class="explica" aria-live="polite" hidden></p>
+    <div class="row">${noticia ? '<button class="btn soft" type="button" id="verNoticia" hidden>Ver la noticia</button>' : ''}<button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
+  $$('.opc', sh).forEach(btn => btn.addEventListener('click', () => {
+    const bien = +btn.dataset.i === p.correcta;
+    $$('.opc', sh).forEach(x => { x.disabled = true; x.classList.toggle('ok', +x.dataset.i === p.correcta); });
+    if (!bien) btn.classList.add('ko');
+    const ex = $('.explica', sh); ex.hidden = false; ex.textContent = `${bien ? '¡Correcto! ' : 'Casi. '}${p.explicacion}`;
+    const vn = $('#verNoticia'); if (vn) { vn.hidden = false; vn.onclick = () => { closeOverlay('nota'); setTimeout(() => abrirNoticia(noticia), 380); }; }
+    if (bien) { happy(); hop(); buzz([10, 30, 10]); say('¡Bien! Eso es estar al día.'); } else { shake(); buzz(30); say('¡Casi! La próxima seguro.'); }
+  }));
+  openOverlay('nota');
+}

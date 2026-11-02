@@ -44,15 +44,15 @@ export async function build({ silencioso = false } = {}) {
   const qrPkg = JSON.parse(await readFile(path.join(NM, 'qrcode-generator', 'package.json'), 'utf8'));
   const qr = (await minify(await readFile(path.join(NM, 'qrcode-generator', 'qrcode.js'), 'utf8'))).code;
 
-  // 4 · código de la app: datos.js + app.js en un mismo ámbito, con CONFIG
-  const js = `(() => {\n'use strict';\nconst CONFIG = ${JSON.stringify(config)};\n${await leer('src', 'js', 'datos.js')}\n${await leer('src', 'js', 'app.js')}\n})();`;
+  // 4 · código de la app: datos.js + app.js + servidor.js en un mismo ámbito, con CONFIG
+  const js = `(() => {\n'use strict';\nconst CONFIG = ${JSON.stringify(config)};\n${await leer('src', 'js', 'datos.js')}\n${await leer('src', 'js', 'app.js')}\n${await leer('src', 'js', 'servidor.js')}\n})();`;
 
   const sustituir = (buscado, nuevo) => {
     if (!html.includes(buscado)) throw new Error(`src/index.html: falta «${buscado}»`);
     html = html.replace(buscado, () => nuevo); // con función, los «$» del código no se interpretan
   };
   sustituir('<link rel="stylesheet" href="styles.css">', `<style>\n${fuentes}\n${await leer('src', 'styles.css')}</style>`);
-  sustituir('<script src="js/datos.js"></script>\n<script src="js/app.js"></script>',
+  sustituir('<script src="js/datos.js"></script>\n<script src="js/app.js"></script>\n<script src="js/servidor.js"></script>',
     `<script>\n/* qrcode-generator ${qrPkg.version} · (c) 2009 Kazuhiko Arase · licencia MIT · https://github.com/kazuhikoarase/qrcode-generator */\n${qr}\n</script>\n<script>\n${js}\n</script>`);
 
   html = html.replace(/<!-- El build sustituye[^>]*-->\n/g, ''); // notas solo útiles en el código fuente

@@ -49,6 +49,7 @@ const S = {
   step: 'email', email: '', consent: false, prof: 'med', q: '', spec: null, topics: [], cat: 'clinica', level: 1,
   subscribed: true, edit: null, snap: null, night: false, reason: null,
   page: { spec: 0, topic: 0 }, pages: { spec: [], topic: [] },
+  token: null, boletin: null, generando: null, pagina: 0,   // modo conectado (servidor.js)
 };
 const app = $('#app'), mascot = $('#mascot'), bubble = $('#bubble'), bubbleText = $('#bubbleText');
 const unscroll = el => el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }, { passive: true });
@@ -59,7 +60,8 @@ const KIND = { email: 'hero', bye: 'hero', spec: 'compact', topics: 'compact', l
 const nice = n => (n || '').replace(/\s*\(.*\)$/, '');
 const short = n => nice(n).replace(/^Enfermería Obstétrico-Ginecológica$/, 'Matrona').replace(/^Enfermería (de |del )?/, 'Enf. $1');
 const overlaps = topic => S.spec && OVERLAP.some(([re, t]) => t === topic && re.test(norm(S.spec)));
-const buzz = p => { try { if (!reduce && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+// solo tras un primer toque: antes, Chrome bloquea la vibración y lo anota como error (p. ej. al entrar desde un enlace del correo)
+const buzz = p => { try { if (!reduce && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch (e) {} };
 
 /* ---------------- tamaño útil: teclado y zonas seguras ---------------- */
 let SAFE = { t: 0, b: 0, l: 0, r: 0 };
@@ -75,7 +77,7 @@ function applyVV() {
 }
 
 /* ---------------- maquetación sin scroll ---------------- */
-const RATIO = 445 / 515, FOOT = 26;
+const RATIO = 445 / 515, FOOT = 26, DONE_MAX = 1180;
 const fit = {};
 function natural(step) {
   const p = P[step];
@@ -85,7 +87,7 @@ function natural(step) {
 function panelWidth(W, H, side, kind) {
   const L = SAFE.l + 12, R = SAFE.r + 12, avW = W - L - R;
   if (side) { const colW = Math.min(avW * 0.34, 320); const pl = L + colW + 14; return { pl, pw: W - R - pl }; }
-  if (kind === 'done' && W >= 900) return { pl: L, pw: avW };
+  if (kind === 'done' && W >= 900) { const pw = Math.min(avW, DONE_MAX); return { pl: (W - pw) / 2, pw }; }
   const pw = Math.min(W < 560 ? avW : (kind === 'hero' ? 640 : kind === 'done' ? 760 : 780), avW);
   return { pl: (W - pw) / 2, pw };
 }
@@ -135,7 +137,7 @@ function geometry() {
   }
   if (kind === 'done' && W >= 900) {
     g.mode = 'split';
-    g.pl = L; g.pw = avW; g.pt = T; g.ph = availH;
+    g.pw = Math.min(avW, DONE_MAX); g.pl = (W - g.pw) / 2; g.pt = T; g.ph = availH;
     g.lw = Math.min(440, W * 0.40);
     const head = $('#doneHead'), headH = head.offsetHeight - (parseFloat(getComputedStyle(head).paddingTop) || 0);
     const info = headH + $('#doneAct').offsetHeight + 6;
@@ -143,7 +145,7 @@ function geometry() {
     g.mw = Math.min(g.lw * 0.58, (H * 0.30) / RATIO); g.mh = g.mw * RATIO;
     const total = g.mh + gap + info;
     g.my = T + Math.max(0, (availH - total) / 2);
-    g.mx = L + (g.lw - g.mw) / 2;
+    g.mx = g.pl + (g.lw - g.mw) / 2;
     g.infoPad = g.my + g.mh + gap - T;
     g.bmode = 'tbl'; g.bw = 260;
     return g;
@@ -482,7 +484,7 @@ $$('[data-back]').forEach(b => b.addEventListener('click', () => {
 }));
 function startEdit(kind) { S.edit = kind; S.snap = { spec: S.spec, topics: [...S.topics], prof: S.prof }; }
 function cancelEdit() { Object.assign(S, { spec: S.snap.spec, topics: S.snap.topics, prof: S.snap.prof }); S.edit = null; go('prefs'); say('Sin cambios. Todo como estaba.'); }
-function finishEdit(msg) { S.edit = null; go('prefs'); toast(msg); happy(); hop(); buzz([10, 30, 10]); }
+function finishEdit(msg) { S.edit = null; sincronizar({ prof: S.prof, especialidad: S.spec, temas: S.topics }); go('prefs'); toast(msg); happy(); hop(); buzz([10, 30, 10]); }
 
 /* ---------------- 1 · correo ---------------- */
 const email = $('#email'), field = $('#field'), hint = $('#emailHint'), consent = $('#consent');
@@ -703,6 +705,7 @@ function setLevel(i, talk) {
   if (talk) { say(LEVELS[i].say); buzz(i === 2 ? [10, 40, 18] : 8); if (S.step === 'level' || S.step === 'prefs') weather(i); }
 }
 $('#subscribe').addEventListener('click', () => {
+  if (ONLINE.activo) { suscribirOnline(); return; }
   S.subscribed = true; buzz([10, 30, 10, 30, 20]);
   go('done');
   setTimeout(() => { hop(true); happy(); confetti(); say('¡Hecho! Te escribo el lunes.'); }, 380);
@@ -715,7 +718,7 @@ function nextMonday() {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function renderDone() {
-  $('#sub-done').innerHTML = `Recibirá el boletín en <b>${esc(S.email)}</b> cada lunes a primera hora.`;
+  $('#sub-done').innerHTML = `Recibirá el boletín en <b>${esc(S.email)}</b> cada lunes a primera hora${ONLINE.activo ? '. El primero, ahora mismo' : ''}.`;
   $('#summary').innerHTML = `<span class="pill s" style="--i:0">${ICON.lock}${esc(S.spec)}</span><span class="pill l" style="--i:1">${LEVELS[S.level].n}</span>` +
     S.topics.map((t, i) => `<span class="pill t" style="--i:${i + 2}">${esc(t)}</span>`).join('');
   renderPreview();
@@ -740,11 +743,14 @@ function scalePhone() {
   // si el móvil entero quedaría diminuto, se acorta la pantalla (las noticias se funden) para ganar tamaño de letra
   let ph = 620, k = Math.min(w / 320, h / ph);
   if (k < 0.72) { ph = clamp(h / 0.72, 470, 620); k = Math.min(w / 320, h / ph); }
-  const phone = $('#phone');
-  phone.style.setProperty('--k', clamp(k, 0.3, 1.25).toFixed(3));
+  const phone = $('#phone'), kk = clamp(k, 0.3, 1.25);
+  phone.style.setProperty('--k', kk.toFixed(3));
   phone.style.setProperty('--phh', Math.round(ph) + 'px');
+  $('#previewBox .cap').style.top = Math.max(0, box.clientHeight / 2 + 9 - ph * kk / 2 - 20) + 'px';
 }
 function renderPreview() {
+  if (ONLINE.activo && (S.generando || S.boletin)) { renderPreviewReal(); return; }
+  $('#previewBox .cap').textContent = 'Vista previa ilustrativa e interactiva';
   const sp = short(S.spec), full = nice(S.spec), k = S.topics.length, t = LV_TEXT[S.level];
   const items = [
     { tag: sp, o: false, meta: 'Ejemplo · 2 min', title: `Lo más relevante de la semana en ${full}` },
@@ -770,16 +776,19 @@ function previewAction(a) {
   if (a === 'up' || a === 'down') {
     const nl = clamp(S.level + (a === 'up' ? 1 : -1), 0, 2);
     if (nl === S.level) { say(a === 'up' ? '¡Ya estás en Tormenta, el nivel máximo!' : '¡Ya estás en Orbayu, lo más sencillo!'); return; }
-    S.level = nl; go('prefs');
+    S.level = nl; sincronizar({ nivel: nl }); go('prefs');
     toast(`Nivel cambiado a ${LEVELS[nl].n}. Se aplicará en el próximo boletín.`);
     say(LEVELS[nl].say); setTimeout(() => S.step === 'prefs' && weather(nl), 450); setTimeout(() => weather(-1), 3600);
   }
   if (a === 'add') { startEdit('topics'); go('topics'); say('¿Qué tema añadimos?'); }
   if (a === 'unsub') unsubscribe();
+  if (a === 'mas') pasarPagina();
+  if (a === 'quiz') abrirPregunta();
 }
 $('#toPrefs').addEventListener('click', () => { buzz(8); go('prefs'); say('Aquí mandas tú.'); });
 $('#restart').addEventListener('click', () => restart());
 function restart() {
+  olvidarSesion();
   Object.assign(S, { email: '', q: '', spec: null, topics: [], cat: 'clinica', prof: 'med', level: 1, edit: null, subscribed: true, reason: null, page: { spec: 0, topic: 0 } });
   email.value = ''; q.value = ''; consent.checked = false; hint.textContent = HINT0; hint.classList.remove('err');
   $('#cells').innerHTML = '';
@@ -795,7 +804,7 @@ function renderPrefs() {
       <div class="pv sp"><span class="pill s" title="${esc(S.spec)}">${ICON.lock}<span class="tt">${esc(S.spec)}</span></span><button type="button" class="link" id="chSpec">Cambiar</button></div></div>
     <div class="prow"><div class="pl">Nivel<small><span class="lvd">Grado de detalle</span><span class="lvn">${LEVELS[S.level].n}</span></small></div>
       <div class="pv"><div class="lvseg seg" role="radiogroup" aria-label="Nivel" id="lvseg"><span class="ind"></span>
-        ${LEVELS.map((l, i) => `<button type="button" role="radio" aria-checked="${S.level === i}" data-lv="${i}">${wx(i)}<span class="tx">${l.n}</span></button>`).join('')}</div></div></div>
+        ${LEVELS.map((l, i) => `<button type="button" role="radio" aria-checked="${S.level === i}" aria-label="${l.n}" data-lv="${i}">${wx(i)}<span class="tx">${l.n}</span></button>`).join('')}</div></div></div>
     <div class="prow wide"><div class="pl">Temas<small>${k} de ${MAX}</small></div>
       <div class="pv tp"><span class="tsum">${k ? `${k} ${k === 1 ? 'tema' : 'temas'}: ${esc(S.topics.join(', '))}` : 'Ninguno: todo el contenido será de su especialidad'}</span>${S.topics.map(t => `<span class="tpill" title="${esc(t)}"><span class="tt">${esc(t)}</span><button type="button" aria-label="Quitar ${esc(t)}" data-rm="${esc(t)}">${ICON.x}</button></span>`).join('')}
         <button type="button" class="addt" id="edTopics">${ICON.plus}${k ? (k < MAX ? 'Añadir o cambiar' : 'Cambiar') : 'Añadir temas'}</button></div></div>
@@ -803,23 +812,27 @@ function renderPrefs() {
   $('#chSpec').onclick = () => { startEdit('spec'); go('spec'); say('¿A qué especialidad te cambias?'); };
   $('#edTopics').onclick = () => { startEdit('topics'); go('topics'); say('Elige hasta 5 temas.'); };
   $$('#prefs [data-rm]').forEach(b => b.onclick = () => {
-    const t = b.dataset.rm, i = S.topics.indexOf(t); S.topics.splice(i, 1); buzz(8);
+    const t = b.dataset.rm, i = S.topics.indexOf(t); S.topics.splice(i, 1); buzz(8); sincronizar({ temas: S.topics });
     renderPrefs(); computeFit('prefs'); layout();
-    toast(`Se ha quitado «${t}»`, () => { S.topics.splice(i, 0, t); renderPrefs(); computeFit('prefs'); layout(); });
+    toast(`Se ha quitado «${t}»`, () => { S.topics.splice(i, 0, t); sincronizar({ temas: S.topics }); renderPrefs(); computeFit('prefs'); layout(); });
   });
   const lv = $('#lvseg');
   const moveLv = () => { const b = lv.querySelector('[aria-checked="true"]'), ind = lv.querySelector('.ind'); ind.style.left = '4px'; ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 4}px)`; };
   $$('button', lv).forEach(b => b.onclick = () => {
     const i = +b.dataset.lv; if (i === S.level) return;
-    S.level = i; $$('button', lv).forEach(x => x.setAttribute('aria-checked', String(x === b))); moveLv();
+    S.level = i; sincronizar({ nivel: i }); etiquetaVerBoletin(); $$('button', lv).forEach(x => x.setAttribute('aria-checked', String(x === b))); moveLv();
     $('#prefs .lvn').textContent = LEVELS[i].n;
     say(LEVELS[i].say); buzz(8); weather(i); clearTimeout(lv._t); lv._t = setTimeout(() => weather(-1), 3200);
   });
   requestAnimationFrame(moveLv);
+  etiquetaVerBoletin();
 }
-$('#toPreview').addEventListener('click', () => { buzz(8); go('done'); say('Así queda tu próximo boletín.'); });
+$('#toPreview').addEventListener('click', () => {
+  if (ONLINE.activo && boletinDesfasado()) { generarSiguiente(); return; }
+  buzz(8); go('done'); say('Así queda tu próximo boletín.');
+});
 $('#unsub').addEventListener('click', () => unsubscribe());
-function unsubscribe() { S.subscribed = false; S.reason = null; buzz([30, 60, 30]); go('bye'); say('Vaya… te echaré de menos.'); setTimeout(() => rain(10), 400); }
+function unsubscribe() { S.subscribed = false; S.reason = null; sincronizarEstado('baja'); buzz([30, 60, 30]); go('bye'); say('Vaya… te echaré de menos.'); setTimeout(() => rain(10), 400); }
 
 /* ---------------- 7 · baja ---------------- */
 function renderBye() {
@@ -827,12 +840,12 @@ function renderBye() {
   $('#thanks').textContent = '';
   $('#reasons').innerHTML = REASONS.map(r => `<button type="button" class="chip" role="radio" aria-checked="false">${r}</button>`).join('');
   $$('#reasons .chip').forEach(b => b.onclick = () => {
-    S.reason = b.textContent; buzz(8);
+    S.reason = b.textContent; buzz(8); sincronizarEstado('motivo', { motivo: S.reason });
     $$('#reasons .chip').forEach(x => x.setAttribute('aria-checked', String(x === b)));
     $('#thanks').textContent = 'Gracias. Tendremos en cuenta su respuesta.'; happy();
   });
 }
-$('#undo').addEventListener('click', () => { S.subscribed = true; buzz([10, 30, 10]); go('done'); setTimeout(() => { hop(true); happy(); say('¡Qué alegría! Sigues con nosotros.'); }, 380); });
+$('#undo').addEventListener('click', () => { S.subscribed = true; sincronizarEstado('alta'); buzz([10, 30, 10]); go('done'); setTimeout(() => { hop(true); happy(); say('¡Qué alegría! Sigues con nosotros.'); }, 380); });
 $('#byeHome').addEventListener('click', () => restart());
 
 /* ---------------- cartel con QR ---------------- */
@@ -874,7 +887,7 @@ function renderPoster() {
   stage.firstElementChild.style.setProperty('--pk', k);
 }
 $('#openPoster').addEventListener('click', () => {
-  if (!$('#pUrl').value && /^https?:/.test(location.protocol)) $('#pUrl').value = location.href.split('#')[0];
+  if (!$('#pUrl').value && /^https?:/.test(location.protocol)) $('#pUrl').value = location.origin + location.pathname; // sin ?dia, ?noche ni otros parámetros
   openOverlay('poster'); renderPoster(); buzz(8);
 });
 ['input', 'change'].forEach(ev => { $('#pUrl').addEventListener(ev, renderPoster); $('#pSvc').addEventListener(ev, renderPoster); });
@@ -899,10 +912,12 @@ addEventListener('resize', schedule);
 if (window.visualViewport) { visualViewport.addEventListener('resize', schedule); visualViewport.addEventListener('scroll', () => { applyVV(); }); }
 addEventListener('orientationchange', () => setTimeout(relayout, 250));
 
-function intro() {
+async function intro() {
   measureSafe(); applyVV();
   const qs = new URLSearchParams(location.search), h = new Date().getHours();
   setTheme(qs.has('noche') ? true : qs.has('dia') ? false : (h >= 21 || h < 8));
+  const enlace = await conectar();
+  if (enlace) { entrarConEnlace(enlace); anim(squash, [{ transform: 'translateY(-40px) scale(.8,.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); return; }
   P.email.inert = false;
   layout();
   anim(squash, [{ transform: 'translateY(-90px) scale(.55,.55)', opacity: 0 }, { transform: 'translateY(8px) scale(1.07,.93)', opacity: 1, offset: .62 },
