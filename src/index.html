@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nuberu">
+<title>Nuberu · Prototipo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%231084FC' d='M18 52c-9 0-15-6-15-14 0-6 4-11 9-13 1-9 9-16 19-16 7 0 13 4 16 10 9 0 16 7 16 16 0 10-7 17-17 17z'/%3E%3Crect x='26' y='22' width='7' height='17' rx='3.5' fill='%23fff' transform='rotate(-27 29 30)'/%3E%3Crect x='38' y='19' width='7' height='17' rx='3.5' fill='%23fff' transform='rotate(-27 41 27)'/%3E%3C/svg%3E">
+<!-- El build sustituye esta línea por las fuentes y src/styles.css en línea -->
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="safe" aria-hidden="true"></div>
+<main id="app" data-step="email">
+  <div id="backdrop" aria-hidden="true"></div>
+  <div id="sky" aria-hidden="true"><div id="moon"></div></div>
+
+  <div id="mascot" aria-hidden="true" title="¡Tócame!">
+    <div class="glow"></div>
+    <div class="shadow"></div>
+    <div class="float">
+      <svg viewBox="22 21 515 445">
+        <defs><linearGradient id="nbG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A8BFF"/><stop offset="1" stop-color="#1084FC"/></linearGradient></defs>
+        <g class="squash" id="squash">
+          <path id="cloud" fill="url(#nbG)" d="{{nube}}"/>
+          <g id="eyes">
+            <g transform="translate(310.4 195.7) rotate(63.3)"><g class="lid"><rect class="eye-shape" id="eyeL" x="-61.4" y="-26.3" width="122.7" height="52.6" rx="26.3" fill="#fff"/></g></g>
+            <g transform="translate(416 167) rotate(63)"><g class="lid"><rect class="eye-shape" id="eyeR" x="-61.4" y="-23.8" width="122.7" height="47.5" rx="23.75" fill="#fff"/></g></g>
+          </g>
+          <path class="bolt" id="bolt" d="M300 420 L262 492 L300 492 L276 560 L352 470 L312 470 L336 420 Z" fill="#FF9600"/>
+        </g>
+      </svg>
+      <div class="drops" id="drops"></div>
+    </div>
+  </div>
+  <div id="bubble" role="status" aria-live="polite"><span class="t" id="bubbleText">¡Hola! Soy Nuberu. ¿Te traigo novedades cada semana?</span></div>
+
+  <!-- 1 · correo -->
+  <form class="panel p-email" id="p-email" data-step="email" novalidate>
+    <h1 class="sr">Nuberu · alta en el boletín semanal</h1>
+    <label class="sr" for="email">Correo corporativo</label>
+    <div class="field" id="field">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></svg>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="nombre@{{dominio}}" aria-describedby="emailHint">
+      <button class="btn primary" type="submit"><span class="lbl">Añadir correo</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="sr">Añadir correo</span></button>
+    </div>
+    <label class="consent" id="consentWrap">
+      <input type="checkbox" id="consent">
+      <span class="box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      <span>Deseo recibir el boletín y acepto el tratamiento de mis datos para su envío. <button type="button" class="link" id="openPrivacy">Protección de datos</button></span>
+    </label>
+    <p class="hint" id="emailHint">Unas 10 novedades por semana. Puede darse de baja en cualquier momento.</p>
+  </form>
+
+  <!-- 2 · especialidad -->
+  <section class="panel" id="p-spec" data-step="spec" aria-labelledby="t-spec">
+    <h2 id="t-spec" tabindex="-1">Seleccione su especialidad</h2>
+    <p class="sub">Al menos la mitad del boletín será de su especialidad.</p>
+    <div class="controls">
+      <div class="seg" role="tablist" aria-label="Profesión" id="seg">
+        <span class="ind" id="segInd"></span>
+        <button type="button" role="tab" aria-selected="true" data-prof="med">Medicina</button>
+        <button type="button" role="tab" aria-selected="false" data-prof="enf">Enfermería</button>
+        <button type="button" role="tab" aria-selected="false" data-prof="otr">Otras</button>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+        <span class="sr">Buscar especialidad</span>
+        <input id="q" type="search" placeholder="Buscar especialidad" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <span class="count" id="qCount" aria-live="polite"></span>
+      </label>
+    </div>
+    <div class="gridvp" id="specVP"><div class="grid" id="specGrid" role="radiogroup" aria-label="Especialidad"></div></div>
+    <div class="pager" id="specPager"></div>
+    <div class="actions">
+      <button class="btn ghost" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="bl">Atrás</span></button>
+      <div class="steps" aria-hidden="true"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+      <span class="spacer"></span>
+    </div>
+  </section>
+
+  <!-- 3 · temas -->
+  <section class="panel" id="p-topics" data-step="topics" aria-labelledby="t-topics">
+    <h2 id="t-topics" tabindex="-1">Temas de interés</h2>
+    <p class="sub" id="sub-topics"></p>
+    <div class="meter" id="meter" role="img" aria-label="">
+      <div class="cells" id="cells"></div>
+      <div class="lbl"><span class="a" id="lblA"></span><span class="b" id="lblB"></span></div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Categorías" id="tabs"></div>
+    <div class="gridvp" id="topicVP"><div class="grid" id="topicGrid" role="tabpanel"></div></div>
+    <div class="pager" id="topicPager"></div>
+    <div class="actions">
+      <button class="btn ghost" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="bl">Atrás</span></button>
+      <div class="steps" aria-hidden="true"><i class="done"></i><i class="done"></i><i class="on"></i><i></i></div>
+      <button class="btn primary" type="button" id="toLevel">Siguiente</button>
+    </div>
+  </section>
+
+  <!-- 4 · nivel -->
+  <section class="panel" id="p-level" data-step="level" aria-labelledby="t-level">
+    <h2 id="t-level" tabindex="-1">Nivel de detalle</h2>
+    <p class="sub">Seleccione la profundidad de los resúmenes. Podrá modificarla desde cada boletín.</p>
+    <div class="levels" id="levels" role="radiogroup" aria-label="Nivel"></div>
+    <div class="actions">
+      <button class="btn ghost" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span class="bl">Atrás</span></button>
+      <div class="steps" aria-hidden="true"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+      <button class="btn primary" type="button" id="subscribe">Suscribirse</button>
+    </div>
+  </section>
+
+  <!-- 5 · listo + vista previa -->
+  <section class="panel p-done" id="p-done" data-step="done" aria-labelledby="t-done">
+    <div class="done-head" id="doneHead">
+      <h2 id="t-done" tabindex="-1">Suscripción confirmada</h2>
+      <p class="sub" id="sub-done"></p>
+      <div class="summary" id="summary"></div>
+    </div>
+    <div class="preview-box" id="previewBox">
+      <span class="cap">Vista previa ilustrativa e interactiva</span>
+      <div class="phone" id="phone"><div class="screen" id="screen"></div></div>
+    </div>
+    <div class="done-act" id="doneAct">
+      <div class="done-actions">
+        <button class="btn primary" type="button" id="toPrefs">Preferencias</button>
+        <button class="btn soft" type="button" id="openPoster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>Cartel con QR</button>
+      </div>
+      <button class="link again" type="button" id="restart">Volver al inicio</button>
+    </div>
+    <div class="done-col" id="doneCol"></div>
+  </section>
+
+  <!-- 6 · preferencias -->
+  <section class="panel" id="p-prefs" data-step="prefs" aria-labelledby="t-prefs">
+    <h2 id="t-prefs" tabindex="-1">Preferencias</h2>
+    <p class="sub" id="sub-prefs"></p>
+    <div class="prefs" id="prefs"></div>
+    <div class="actions">
+      <button class="btn danger" type="button" id="unsub">Darse de baja</button>
+      <button class="btn primary" type="button" id="toPreview">Ver el boletín</button>
+    </div>
+  </section>
+
+  <!-- 7 · baja -->
+  <section class="panel" id="p-bye" data-step="bye" aria-labelledby="t-bye">
+    <h2 id="t-bye" tabindex="-1">Baja confirmada</h2>
+    <p class="sub" id="sub-bye"></p>
+    <p class="sub" style="margin-bottom:8px">Si lo desea, indique el motivo: nos ayudará a mejorar.</p>
+    <div class="reasons" id="reasons"></div>
+    <p class="thanks" id="thanks" aria-live="polite"></p>
+    <div class="done-actions">
+      <button class="btn primary" type="button" id="undo">Anular la baja</button>
+      <button class="btn ghost" type="button" id="byeHome">Volver al inicio</button>
+    </div>
+  </section>
+
+  <button id="mode" type="button" aria-label="Activar modo noche" aria-pressed="false"></button>
+  <div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button type="button" id="toastBtn" hidden>Deshacer</button></div>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="fx" aria-hidden="true"></div>
+  <div id="foot">coded by <b>Highkey Labs</b></div>
+</main>
+
+<!-- privacidad -->
+<div class="overlay bottom" id="privacy" role="dialog" aria-modal="true" aria-labelledby="t-priv">
+  <div class="sheet">
+    <h3 id="t-priv">Información sobre protección de datos</h3>
+    <ul>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></svg>Solo se tratan su correo corporativo, su especialidad, sus temas y su nivel.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V5M19 20v-7"/></svg>Se utilizan para enviarle el boletín y mejorarlo con datos de uso agregados, nunca para evaluar el desempeño.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>No se utilizan datos de pacientes: Nuberu trabaja solo con publicaciones y fuentes externas.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M7.5 15.5l2.4-7 2.4 7M8.4 13.2h3M15.8 8.5v7"/></svg>Los resúmenes se generan con inteligencia artificial y siempre enlazan a su fuente.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="7.5" cy="12" r="3"/></svg>Puede darse de baja en cualquier momento con un solo clic.</li>
+    </ul>
+    <p class="fine">Texto orientativo del prototipo, pendiente de validar con el Delegado de Protección de Datos del hospital (<a href="mailto:{{dpd}}">{{dpd}}</a>).</p>
+    <div class="row"><button class="btn primary" type="button" data-close>Entendido</button></div>
+  </div>
+</div>
+
+<!-- cartel con QR -->
+<div class="overlay" id="poster" role="dialog" aria-modal="true" aria-labelledby="t-poster">
+  <div class="wrap" id="posterWrap">
+    <div class="stage" id="posterStage"></div>
+    <div class="ctl">
+      <h3 id="t-poster">Cartel para su servicio</h3>
+      <p>Imprímalo en A4 y colóquelo en un lugar visible. El código QR enlaza con esta página.</p>
+      <label for="pUrl">Dirección web</label>
+      <input class="inp" id="pUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
+      <label for="pSvc">Servicio (opcional)</label>
+      <input class="inp" id="pSvc" type="text" autocomplete="off" placeholder="Por ejemplo, Laboratorio">
+      <div class="row">
+        <button class="btn primary" type="button" id="printPoster">Imprimir o guardar en PDF</button>
+        <button class="btn ghost" type="button" data-close>Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="printArea"></div>
+
+<!-- El build sustituye estas líneas por qrcode-generator y el código de la app en línea -->
+<script src="js/datos.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# dependencias
+node_modules/
+
+# generado por el build (lo publica el flujo de GitHub Pages)
+dist/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
