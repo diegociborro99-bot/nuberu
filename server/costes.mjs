@@ -5,6 +5,28 @@ import { diaLocal } from './semana.mjs';
 const r6 = x => Math.round(x * 1e6) / 1e6;
 const menos = (dia, n) => new Date(Date.parse(`${dia}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
 
+/** «¿Te ha servido?» de los boletines de los últimos `dias`: totales, % útil y por fuente, nivel y grupo. */
+export function informeValoraciones(boletines, { dias = 30, ahora = Date.now() } = {}) {
+  const desde = ahora - dias * 864e5, NIVEL = ['Orbayu', 'Chaparrón', 'Tormenta'];
+  const vacio = () => ({ utiles: 0, noUtiles: 0 });
+  const r = { ...vacio(), porFuente: {}, porNivel: Object.fromEntries(NIVEL.map(n => [n, vacio()])), porGrupo: { especialidad: vacio(), temas: vacio() } };
+  for (const b of boletines) {
+    if (!(Date.parse(b.creado) >= desde)) continue;
+    for (const i of b.items || []) {
+      if (i.voto !== 1 && i.voto !== -1) continue;
+      const k = i.voto === 1 ? 'utiles' : 'noUtiles', fuente = String(i.fuente || '¿?').replace(/^PubMed · .*/, 'PubMed');
+      r[k]++;
+      (r.porFuente[fuente] ||= vacio())[k]++;
+      r.porNivel[NIVEL[Number.isInteger(i.nivel) ? i.nivel : b.nivel] || 'Chaparrón'][k]++;
+      r.porGrupo[i.grupo === 'especialidad' ? 'especialidad' : 'temas'][k]++;
+    }
+  }
+  const pct = x => (x.utiles + x.noUtiles ? Math.round((100 * x.utiles) / (x.utiles + x.noUtiles)) : null);
+  return { dias, utiles: r.utiles, noUtiles: r.noUtiles, porcentaje: pct(r),
+    porFuente: Object.entries(r.porFuente).map(([fuente, x]) => ({ fuente, ...x, porcentaje: pct(x) })).sort((a, b) => (b.utiles + b.noUtiles) - (a.utiles + a.noUtiles)).slice(0, 12),
+    porNivel: r.porNivel, porGrupo: r.porGrupo };
+}
+
 export function informeCostes(gastos, { hoy = diaLocal(), cambio = 0.9 } = {}) {
   const sumar = dias => {
     const t = { usd: 0, llamadas: 0, enLote: 0, boletines: 0, porTarea: {}, porGama: {} };

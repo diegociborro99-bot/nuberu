@@ -11,6 +11,12 @@ function ultimoCorreo(para) {
   if (!txt) throw new Error(`no hay correo para ${para}`);
   return txt;
 }
+// el HTML del último correo a esa persona (para los enlaces que solo van en el HTML, como el 👍/👎)
+function ultimoHtml(para) {
+  const nombres = readdirSync(BUZON).filter(f => f.endsWith('.txt')).sort().reverse();
+  const n = nombres.find(f => readFileSync(path.join(BUZON, f), 'utf8').startsWith(`Para: ${para}`));
+  return readFileSync(path.join(BUZON, n.replace(/\.txt$/, '.html')), 'utf8');
+}
 const innerWidthDe = info => info.project.use.viewport.width;
 const enlace = (txt, etiqueta) => txt.match(new RegExp(`${etiqueta}: (\\S+)`))[1];
 
@@ -82,6 +88,8 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#nota')).toHaveClass(/on/);
     await expect(page.locator('#nota a.btn')).toHaveAttribute('href', /^https:\/\//);
     await expect(page.locator('#nota a.btn')).toHaveAttribute('rel', /noreferrer/);
+    await page.click('#nota .vt[data-v="1"]');
+    await expect(page.locator('#nota .vt[data-v="1"]')).toHaveClass(/on/);
     expect(await page.evaluate(() => { const r = document.querySelector('#notaSheet').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), 'la hoja cabe').toBe(true);
     await page.keyboard.press('Escape'); await esperar(400);
     await page.click('#screen [data-act=quiz]'); await esperar(500);
@@ -103,8 +111,16 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await panel.fill('#usuario', 'admin'); await panel.fill('#contrasena', 'equivocada'); await panel.click('#entrar button');
     await expect(panel.locator('#error')).toContainText(/usuario o contraseña/i);
     await panel.fill('#contrasena', 'contrasena-de-prueba'); await panel.click('#entrar button');
-    await expect(panel.locator('#panel .tarjetas')).toBeVisible();
+    await expect(panel.locator('#panel .tarjetas').first()).toBeVisible();
     await expect(panel.locator('#panel')).toContainText('Últimos 30 días');
+    await expect(panel.locator('#panel')).toContainText('¿Les ha servido?');
+    await panel.selectOption('#vProf', 'enf'); await panel.selectOption('#vEsp', 'Enfermería Pediátrica');
+    await panel.selectOption('#vTemas', ['Vacunas']); await panel.selectOption('#vNivel', '2');
+    await panel.click('#vista button');
+    await expect(panel.locator('#vMarco')).toBeVisible({ timeout: 30_000 });
+    expect(await panel.locator('#vMarco').getAttribute('srcdoc')).toMatch(/Nuberu semanal[\s\S]*Enf\. Pediátrica/);
+    await panel.fill('#eCorreo', correo); await panel.click('#enviar button');
+    await expect(panel.locator('#eEstado')).toContainText(/confirm/i);
     expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sin desplazamiento lateral').toBe(true);
     await panel.click('#salir');
     await expect(panel.locator('#entrar')).toBeVisible();
@@ -131,6 +147,15 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await llega('Nuberu ·');
     txt = ultimoCorreo(correo);
     expect(txt, 'el boletín por correo trae las fechas').toContain('Fechas que vienen');
+    const voto = ultimoHtml(correo).match(/href="([^"]*\/voto\?[^"]*?n=9&amp;v=-1)"/)[1].replace(/&amp;/g, '&');
+    const bid = new URL(voto).searchParams.get('b'), tok = new URL(voto).searchParams.get('t');
+    const votoDe = async () => (await (await request.get(`/api/boletines/${bid}?t=${tok}`)).json()).boletin.items[9].voto;
+    expect(await (await request.get(voto)).text(), 'abrir el enlace (como un analizador) no vota').toContain('Un momento');
+    expect(await votoDe()).toBeUndefined();
+    await page.goto(voto);
+    await expect(page.locator('#titulo')).toHaveText('¡Gracias!');
+    expect(page.url(), 'el token sale de la dirección').not.toContain('t=');
+    expect(await votoDe()).toBe(-1);
     expect(txt).toMatch(/Añadir al calendario: \S+\/api\/fechas\/[a-f0-9]{12}\.ics/);
   });
   const token = new URL(enlace(txt, 'Más complejo')).searchParams.get('t');

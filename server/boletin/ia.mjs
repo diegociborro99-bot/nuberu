@@ -109,7 +109,8 @@ Además, escribe una «pregunta relámpago» de opción múltiple sobre una de l
 
 function promptResumen(a) {
   return `Fuente: ${a.fuente} · Tipo: ${a.tipo} · Fecha: ${a.fecha || 'sin fecha'} · Idioma original: ${a.idioma}
-Título original: ${a.titulo}
+Título original: ${a.titulo}${a.textoCompleto ? `
+Texto: el artículo completo en acceso abierto (${a.textoCompleto.licencia}), con el abstract al principio y lo menos importante recortado. Usa sobre todo los resultados, las limitaciones y las conclusiones.` : ''}
 
 <fuente>
 ${a.resumen}

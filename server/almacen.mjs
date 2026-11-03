@@ -54,6 +54,9 @@ export function crearAlmacen(ruta) {
       guardar();
     },
     boletin: id => datos.boletines[id] || null,
+    boletines: () => Object.values(datos.boletines),
+    /** «¿Te ha servido?» de una noticia del boletín: 1 (sí) o -1 (no); vale el último. */
+    votar(id, n, v) { const b = datos.boletines[id]; if (!b?.items?.[n]) return false; b.items[n].voto = v; guardar(); return true; },
     /** Anota que se abrió el boletín esa semana (la estrella). Devuelve las estrellas: semanas distintas con apertura. */
     registrarApertura(s, semana) { s.semanas ||= []; if (!s.semanas.includes(semana)) { s.semanas.push(semana); guardar(); } return s.semanas.length; },
     /** Boletín enviado por correo; con la semana, esa persona ya tiene el de esa semana (el envío de los lunes la salta). */

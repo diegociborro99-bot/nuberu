@@ -12,7 +12,7 @@ export function validarCorreo(email, dominios) {
   return e;
 }
 
-function validarPerfil({ prof, especialidad, temas, nivel }) {
+export function validarPerfil({ prof, especialidad, temas, nivel }) {
   if (!['med', 'enf', 'otr'].includes(prof)) mal('Profesión no válida.');
   if (ESPECIALIDADES.get(especialidad) !== prof) mal(ESPECIALIDADES.has(especialidad) ? 'Especialidad no válida para la profesión elegida.' : 'Especialidad no válida.');
   if (!Array.isArray(temas) || temas.some(t => typeof t !== 'string')) mal('Temas no válidos.');

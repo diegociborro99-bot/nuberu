@@ -332,6 +332,7 @@ h2{font:700 clamp(21px,1.9vw + 10px,30px)/1.15 'Poppins',sans-serif;color:var(--
 .ml-head span{font:500 10.5px 'Inter';color:#5E6E87}
 .ml-head .ml-cal{margin-left:auto;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;border:0;border-radius:99px;padding:4px 9px;background:#EAF3FF;color:#0B63C9;font:600 10.5px 'Inter';cursor:pointer;white-space:nowrap}
 .ml-head .ml-cal svg{width:12px;height:12px;flex:0 0 12px}
+.news .m em .bajada{font-style:normal;font-weight:600;color:#A85000}
 .ml-head .ml-cal em{font-style:normal}
 .ml-head .ml-cal.corta em{display:none}
 .ml-head>div{min-width:0}
@@ -347,6 +348,9 @@ h2{font:700 clamp(21px,1.9vw + 10px,30px)/1.15 'Poppins',sans-serif;color:var(--
 .nota .fechas .fl{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:5px;font:600 12.5px 'Inter'}
 .nota .fechas .fl a{color:var(--blue-t);padding:4px 0}
 .nota .tag svg{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
+.nota .voto{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px;font:500 13px 'Inter';color:var(--muted)}
+.nota .voto .vt{min-height:34px;padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--surf);color:var(--ink);font:600 13px 'Inter';cursor:pointer}
+.nota .voto .vt.on{background:rgba(16,132,252,.12);border-color:rgba(16,132,252,.55);color:var(--blue-t)}
 .ml-hi{background:#1572E0;color:#fff;border-radius:12px;padding:9px 11px;font:500 11.5px/1.4 'Poppins',sans-serif;margin-bottom:8px}
 .ml-hi b{font-weight:700}
 .ml-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}

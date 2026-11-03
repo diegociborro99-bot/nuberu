@@ -252,7 +252,7 @@ function renderPreviewReal(cuantas) {
     <div class="ml-hi">¡Hola! Esta semana te traigo <b>${k} novedades</b>${nEsp < k ? `: ${nEsp} de ${esp} y ${k - nEsp} de tus temas.` : ` de ${esp}.`}</div>
     <div class="ml-tags"><span>Nivel: ${LEVELS[b.nivel].n}</span>${b.temas.slice(0, 1).map(x => `<span class="o">${esc(x)}</span>`).join('')}${b.temas.length > 1 ? `<span class="o">+${b.temas.length - 1} temas</span>` : ''}</div></div>
     <div class="ml-list real">${b.items.slice(ini, fin).map((n, j) => `<div class="news" role="button" tabindex="0" data-leer="${ini + j}" aria-label="Leer: ${esc(n.titular)}">
-      <div class="m"><i class="${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</i><em>${esc(n.tipo)} · ${esc(fuenteCorta(n.fuente))} · ${n.minutos} min</em></div>
+      <div class="m"><i class="${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</i><em>${esc(n.tipo)} · ${esc(fuenteCorta(n.fuente))} · ${n.minutos} min${n.bajado && !n.sinIA ? ` · <span class="bajada" title="La fuente no da para ${LEVELS[S.boletin.nivel].n}">${LEVELS[n.nivel].n}</span>` : ''}</em></div>
       <b>${esc(n.titular)}</b><p>${esc(n.resumen)}</p><div class="src">${n.sinIA ? 'Texto de la fuente, sin resumir · ' : ''}Leer más →</div></div>`).join('')}</div>
     <div class="ml-bottom">${k > porPag ? `<button type="button" class="ml-more" data-act="mas">${fin < k ? `Ver más · ${rango} de ${k} →` : 'Volver al principio ↺'}</button>` : ''}
     ${b.pregunta ? `<button type="button" class="ml-quiz" data-act="quiz">${ICON.bolt}Pregunta relámpago<span class="largo">: ¿te atreves?</span></button>` : ''}
@@ -294,9 +294,23 @@ function abrirNoticia(n) {
   const u = enlaceSeguro(n.url);
   $('#notaSheet').innerHTML = `<div class="nm"><span class="tag ${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</span><span>${esc(n.tipo)} · ${esc(n.fuente)}${n.fecha ? ` · ${esc(n.fecha.split('-').reverse().join('/'))}` : ''}</span></div>
     <h3 id="t-nota">${esc(n.titular)}</h3><p class="cuerpo">${esc(n.resumen)}</p>
-    ${n.sinIA ? '<p class="fine">Texto original de la fuente, sin resumir.</p>' : `<p class="fine">Resumen generado con IA a partir de la fuente, a nivel ${LEVELS[S.boletin ? S.boletin.nivel : S.level].n}. Nuberu informa, no prescribe.</p>`}
+    ${n.sinIA ? '<p class="fine">Texto original de la fuente, sin resumir.</p>' : `<p class="fine">Resumen generado con IA a partir ${n.textoCompleto ? 'del artículo completo en acceso abierto' : 'de la fuente'}, a nivel ${LEVELS[Number.isInteger(n.nivel) ? n.nivel : S.boletin ? S.boletin.nivel : S.level].n}${n.bajado ? ` (la fuente no da para ${LEVELS[S.boletin.nivel].n})` : ''}. Nuberu informa, no prescribe.</p>`}
+    ${puedeVotar(n) ? `<div class="voto" role="group" aria-label="¿Te ha servido?"><span>¿Te ha servido?</span>${[[1, '👍 Sí'], [-1, '👎 No']].map(([v, t]) => `<button type="button" class="vt${n.voto === v ? ' on' : ''}" data-v="${v}" aria-pressed="${n.voto === v}">${t}</button>`).join('')}</div>` : ''}
     <div class="row">${u ? `<a class="btn primary" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Leer la fuente original</a>` : ''}<button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
+  $$('#notaSheet .vt').forEach(btn => btn.addEventListener('click', () => votar(n, +btn.dataset.v)));
   buzz(6); openOverlay('nota');
+}
+/* ---------- «¿Te ha servido?» ---------- */
+const puedeVotar = n => ONLINE.activo && !!S.token && !!S.boletin && S.boletin.items.indexOf(n) >= 0;
+async function votar(n, v) {
+  const k = S.boletin.items.indexOf(n); if (k < 0) return;
+  buzz(8);
+  try {
+    await api('POST', `/api/boletines/${encodeURIComponent(S.boletin.id)}/voto`, { n: k, v });
+    n.voto = v;
+    $$('#notaSheet .vt').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    if (v === 1) { happy(); say('¡Me alegro! Lo tendré en cuenta.'); } else { wink(); say('Tomo nota: afinaré la próxima.'); }
+  } catch (e) { toast(e.message); }
 }
 /* ---------- fechas para ti ---------- */
 const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];

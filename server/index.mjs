@@ -16,6 +16,7 @@ import { crearLote } from './boletin/lote.mjs';
 import { crearSemanal } from './semanal.mjs';
 import { enlaces } from './enlaces.mjs';
 import { crearAgenda } from './boletin/fechas.mjs';
+import { crearTextoCompleto } from './boletin/textocompleto.mjs';
 
 const config = leerConfig();
 const pruebas = process.env.NUBERU_PRUEBAS === '1' || process.argv.includes('--pruebas');
@@ -31,10 +32,12 @@ else {
 const html = await build({ silencioso: true });
 // fechas para ti: se buscan por grupo (especialidad y temas) a la vez que se genera el boletín; si tardan, saldrán en el siguiente
 const agenda = crearAgenda({ almacen, ia });
+// texto completo en abierto (Europe PMC) para los resúmenes Tormenta de PubMed; en modo pruebas, sin red
+const textoCompleto = pruebas ? null : crearTextoCompleto({ cache: almacen.resumenes });
 const espera = ms => new Promise(r => setTimeout(r, ms).unref());
 const generar = async (perfil, { esperaFechas = 20_000, ...opciones } = {}) => {
   const listas = agenda.asegurar(perfil);
-  const b = await generarBoletin(perfil, { ia, fuentes, cache: almacen.resumenes, ...opciones });
+  const b = await generarBoletin(perfil, { ia, fuentes, cache: almacen.resumenes, textoCompleto, ...opciones });
   await Promise.race([listas, espera(esperaFechas)]);
   return { ...b, fechas: agenda.para(perfil) };
 };
