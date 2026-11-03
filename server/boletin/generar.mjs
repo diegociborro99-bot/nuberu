@@ -1,10 +1,17 @@
-// Genera un boletín: busca candidatos, la IA elige y resume (con caché por artículo y nivel)
-// y, si la IA no está o falla, sale igual con los textos reales de las fuentes (plan B).
+// Genera un boletín por pasos: busca candidatos, la IA hace una lista corta de cada grupo, elige las noticias y las
+// resume, y si la IA no está o falla, sale igual con los textos reales de las fuentes (plan B).
+// Lo caro se hace una vez y se comparte: la lista corta, una vez por grupo (especialidad o tema) y semana; la elección,
+// una vez por perfil y semana (vale para los tres niveles); cada resumen, una vez por artículo y nivel. Lo que se
+// está pidiendo ya para otro boletín se espera en vez de pedirlo dos veces. Cada boletín anota lo que ha costado.
 import { randomUUID } from 'node:crypto';
 import { reunirCandidatos } from './candidatos.mjs';
 import { calcularCupos, ajustarCupos } from './reparto.mjs';
+import { esClinica } from './modelos.mjs';
+import { semanaISO } from '../semana.mjs';
 
 const CONCURRENCIA = 4;
+/** Tamaño de la lista corta por grupo: los grupos con más candidatos pasan antes por el filtrado (gama ligera). */
+export const LISTA_CORTA = { especialidad: 15, tema: 7 };
 
 // mismo nombre corto que la interfaz («Enf. Pediátrica», «Matrona»)
 const corto = n => n.replace(/\s*\(.*\)$/, '').replace(/^Enfermería Obstétrico-Ginecológica$/, 'Matrona').replace(/^Enfermería (de |del )?/, 'Enf. $1');
@@ -39,6 +46,35 @@ function resumenBasico(a, nivel) {
   return { titular: a.titulo.length > 140 ? `${a.titulo.slice(0, 139)}…` : a.titulo, resumen: r, minutos: Math.min(5, Math.max(1, Math.round(r.split(/\s+/).length / 120) + 1)), basico: true };
 }
 
+// una sola vez por clave: de la caché si ya está, esperando si otro boletín la está pidiendo; los fallos no se guardan
+const enCurso = new WeakMap();
+async function unaVez(cache, clave, fn, cuenta) {
+  const hecho = cache.get(clave);
+  if (hecho) { cuenta.reutilizados++; return hecho; }
+  if (!enCurso.has(cache)) enCurso.set(cache, new Map());
+  const pendientes = enCurso.get(cache);
+  if (pendientes.has(clave)) { cuenta.reutilizados++; return pendientes.get(clave); }
+  const p = fn().then(v => { cache.set(clave, v); return v; }).finally(() => pendientes.delete(clave));
+  pendientes.set(clave, p);
+  return p;
+}
+
+// lista corta de cada grupo con muchos candidatos (orden de la IA; si falla, la lista tal cual)
+async function listasCortas(candidatos, { especialidad, temas }, { ia, cache, semana, listaCorta, cuenta, registro }) {
+  const corta = async (lista, nombre, max) => {
+    if (!ia.filtrar || lista.length <= max) return lista;
+    try {
+      const ids = await unaVez(cache, `fil:${semana}:${nombre}`, () => ia.filtrar({ grupo: nombre, candidatos: lista, max }, { cuenta }), cuenta);
+      const porId = new Map(lista.map(a => [a.id, a])), elegidos = ids.map(id => porId.get(id)).filter(Boolean);
+      // si la lista corta se hizo con otros candidatos (otro día de la semana), se completa con los de hoy
+      return [...elegidos, ...lista.filter(a => !ids.includes(a.id))].slice(0, max);
+    } catch (e) { registro.warn(`IA (lista corta de ${nombre}) no disponible; se elige entre todos: ${e.message}`); return lista; }
+  };
+  const [esp, ...porTema] = await Promise.all([corta(candidatos.especialidad, especialidad, listaCorta.especialidad),
+    ...temas.map(t => corta(candidatos.temas[t] || [], t, listaCorta.tema))]);
+  return { especialidad: esp, temas: Object.fromEntries(temas.map((t, i) => [t, porTema[i]])) };
+}
+
 async function enParalelo(lista, n, fn) {
   const out = new Array(lista.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, lista.length) }, async () => { while (i < lista.length) { const k = i++; out[k] = await fn(lista[k], k); } }));
@@ -55,28 +91,29 @@ function intercalar(seleccion) {
 
 /**
  * @param sus  { especialidad, prof, temas, nivel }
- * @param deps { ia (o null), fuentes: { catalogo, buscarPubmed, leerFeed, hoy? }, cache: { get, set }, progreso(fase, detalle) }
+ * @param deps { ia (o null), fuentes: { catalogo, buscarPubmed, leerFeed, hoy? }, cache: { get, set }, progreso(fase, detalle), listaCorta? }
  */
-export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () => {}, registro = console }) {
+export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () => {}, registro = console, listaCorta = LISTA_CORTA }) {
   const { especialidad, prof, temas, nivel } = sus;
+  const semana = semanaISO(fuentes.hoy || new Date()), cuenta = { usd: 0, llamadas: 0, reutilizados: 0 };
   progreso('buscando');
-  const candidatos = await reunirCandidatos({ especialidad, temas }, fuentes);
+  const todos = await reunirCandidatos({ especialidad, temas }, fuentes);
   progreso('eligiendo');
+  const candidatos = ia ? await listasCortas(todos, sus, { ia, cache, semana, listaCorta, cuenta, registro }) : todos;
   const cupos = ajustarCupos(calcularCupos(temas), candidatos);
   const modo = ia ? 'ia' : 'basico';
   let propuesta = null;
   if (ia) {
-    try { propuesta = await ia.seleccionar({ especialidad, prof, temas, nivel, cupos, candidatos }); }
+    try { propuesta = await unaVez(cache, `sel:${semana}:${prof}|${especialidad}|${temas.join('|')}`, () => ia.seleccionar({ especialidad, prof, temas, cupos, candidatos }, { cuenta }), cuenta); }
     catch (e) { registro.warn(`IA (selección) no disponible; elige el código y la IA sigue resumiendo: ${e.message}`); }
   }
   const { seleccion, pregunta } = validarSeleccion(propuesta, candidatos, cupos);
   let hechos = 0;
   progreso('resumiendo', { hechos, total: seleccion.length });
   const items = await enParalelo(intercalar(seleccion), CONCURRENCIA, async ({ art, grupo }) => {
-    const clave = `${art.id}:${nivel}`;
-    let r = cache.get(clave);
-    if (!r && modo === 'ia') {
-      try { r = await ia.resumir(art, nivel); cache.set(clave, r); }
+    let r = null;
+    if (modo === 'ia') {
+      try { r = await unaVez(cache, `${art.id}:${nivel}`, () => ia.resumir(art, nivel, { clinica: esClinica(art, grupo), cuenta }), cuenta); }
       catch (e) { registro.warn(`IA (resumen ${art.id}) no disponible, texto de la fuente: ${e.message}`); }
     }
     r ||= resumenBasico(art, nivel);
@@ -89,7 +126,8 @@ export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () =>
   progreso('listo');
   return {
     id: randomUUID(), creado: new Date().toISOString(), especialidad, prof, temas: [...temas], nivel,
-    items, pregunta: propuesta ? pregunta : null, modo, modelo: ia ? ia.modelo : null,
+    items, pregunta: propuesta ? pregunta : null, modo,
     fuentes: [...new Set(items.map(i => i.fuente.replace(/^PubMed · .*/, 'PubMed')))],
+    coste: { usd: Math.round(cuenta.usd * 1e6) / 1e6, llamadas: cuenta.llamadas, reutilizados: cuenta.reutilizados },
   };
 }
