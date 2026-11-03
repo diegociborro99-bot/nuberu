@@ -10,6 +10,8 @@ import { esClinica } from './modelos.mjs';
 import { semanaISO } from '../semana.mjs';
 
 const CONCURRENCIA = 4;
+/** Caracteres de fuente para que una noticia clínica dé para Tormenta; con menos, se resume en Chaparrón. */
+export const MIN_TORMENTA = 800;
 /** Tamaño de la lista corta por grupo: los grupos con más candidatos pasan antes por el filtrado (gama ligera). */
 export const LISTA_CORTA = { especialidad: 15, tema: 7 };
 
@@ -91,9 +93,10 @@ function intercalar(seleccion) {
 
 /**
  * @param sus  { especialidad, prof, temas, nivel }
- * @param deps { ia (o null), fuentes: { catalogo, buscarPubmed, leerFeed, hoy? }, cache: { get, set }, progreso(fase, detalle), listaCorta? }
+ * @param deps { ia (o null), fuentes: { catalogo, buscarPubmed, leerFeed, hoy? }, cache: { get, set }, progreso(fase, detalle), listaCorta?,
+ *               textoCompleto? (art → { texto, licencia, pmcid } o null: texto completo en abierto para Tormenta) }
  */
-export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () => {}, registro = console, listaCorta = LISTA_CORTA }) {
+export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () => {}, registro = console, listaCorta = LISTA_CORTA, textoCompleto = null }) {
   const { especialidad, prof, temas, nivel } = sus;
   const semana = semanaISO(fuentes.hoy || new Date()), cuenta = { usd: 0, llamadas: 0, reutilizados: 0 };
   progreso('buscando');
@@ -111,16 +114,34 @@ export async function generarBoletin(sus, { ia, fuentes, cache, progreso = () =>
   let hechos = 0;
   progreso('resumiendo', { hechos, total: seleccion.length });
   const items = await enParalelo(intercalar(seleccion), CONCURRENCIA, async ({ art, grupo }) => {
-    let r = null;
+    let r = null, nivelItem = nivel, completo = false;
+    const clinica = esClinica(art, grupo);
+    // el resumen hecho con el texto completo se guarda aparte (…:2:tc) del hecho con el abstract: así la marca
+    // «artículo completo» dice siempre de dónde salió
+    const resumir = (a, n, sufijo = '') => unaVez(cache, `${art.id}:${n}${sufijo}`, () => ia.resumir(a, n, { clinica, cuenta }), cuenta);
     if (modo === 'ia') {
-      try { r = await unaVez(cache, `${art.id}:${nivel}`, () => ia.resumir(art, nivel, { clinica: esClinica(art, grupo), cuenta }), cuenta); }
-      catch (e) { registro.warn(`IA (resumen ${art.id}) no disponible, texto de la fuente: ${e.message}`); }
+      try {
+        // Tormenta en lo clínico: con el texto completo en abierto si lo hay; si la fuente no da para tanto, Chaparrón
+        // (sin gastar la gama potente en una nota de tres líneas), y la noticia lo dice
+        if (nivel === 2 && clinica) {
+          const hecho = cache.get(`${art.id}:2:tc`);   // ya resumido con el texto completo: no hace falta pedirlo otra vez
+          if (hecho) { r = hecho; completo = true; cuenta.reutilizados++; }
+          else {
+            const tc = textoCompleto ? await textoCompleto(art).catch(() => null) : null;
+            if (tc?.texto) { completo = true; r = await resumir({ ...art, resumen: tc.texto, textoCompleto: { licencia: tc.licencia, pmcid: tc.pmcid } }, 2, ':tc'); }
+            else if ((art.resumen || '').length < MIN_TORMENTA) nivelItem = 1;
+          }
+        }
+        r ||= await resumir(art, nivelItem);
+        if (nivelItem === 2 && clinica && r?.suficiente === false) { nivelItem = 1; completo = false; r = await resumir(art, 1); }
+      } catch (e) { registro.warn(`IA (resumen ${art.id}) no disponible, texto de la fuente: ${e.message}`); r = null; completo = false; }
     }
-    r ||= resumenBasico(art, nivel);
+    r ||= resumenBasico(art, nivelItem);
     progreso('resumiendo', { hechos: ++hechos, total: seleccion.length });
     return {
       id: art.id, grupo, etiqueta: grupo === 'especialidad' ? corto(especialidad) : grupo, tipo: art.tipo, fuente: art.fuente, clase: art.clase,
       url: art.url, fecha: art.fecha, idioma: art.idioma, titular: r.titular, resumen: r.resumen, minutos: r.minutos, sinIA: !!r.basico,
+      nivel: nivelItem, bajado: nivelItem < nivel, textoCompleto: completo && nivelItem === 2 && !r.basico,
     };
   });
   progreso('listo');

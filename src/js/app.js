@@ -23,6 +23,12 @@ const ICON = {
   cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  // iconos propios en lugar de emojis y flechas de texto (mismo dibujo que los PNG del correo)
+  star: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.5l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z"/></svg>',
+  thumbUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10.5" width="4" height="9.5" rx="1.2"/><path d="M7 11.5l3.6-6.9c.55-1.05 2-1.25 2.75-.35.4.5.55 1.15.4 1.8L13 9.5h5.3c1.35 0 2.35 1.25 2.05 2.55l-1.3 6.15c-.2 1.05-1.1 1.8-2.15 1.8H7"/></svg>',
+  thumbDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><rect x="3" y="10.5" width="4" height="9.5" rx="1.2"/><path d="M7 11.5l3.6-6.9c.55-1.05 2-1.25 2.75-.35.4.5.55 1.15.4 1.8L13 9.5h5.3c1.35 0 2.35 1.25 2.05 2.55l-1.3 6.15c-.2 1.05-1.1 1.8-2.15 1.8H7"/></g></svg>',
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  restart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4.2h4.2"/></svg>',
 };
 const CAT_ICON = {
   clinica: '<path d="M6 4v5a5 5 0 0 0 10 0V4"/><path d="M11 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="20" cy="11" r="2"/>',
@@ -784,7 +790,7 @@ function renderPreview() {
     <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal</b><span>${nextMonday()} · 8:00</span></div></div>
     <div class="ml-hi">¡Buenos días! Esta semana te traigo <b>10 novedades</b>${k ? `: 5 de ${esc(full)} y 5 de tus temas.` : ` de ${esc(full)}.`}</div>
     <div class="ml-tags"><span>Nivel: ${LEVELS[S.level].n}</span>${S.topics.slice(0, 1).map(x => `<span class="o">${esc(x)}</span>`).join('')}${k > 1 ? `<span class="o">+${k - 1} temas</span>` : ''}</div></div>
-    <div class="ml-list">${items.map(n => `<div class="news"><div class="m"><i class="${n.o ? 'o' : ''}">${esc(n.tag)}</i><em>${n.meta}</em></div><b>${esc(n.title)}</b><p>${t}</p><div class="src">Leer la fuente →</div></div>`).join('')}</div>
+    <div class="ml-list">${items.map(n => `<div class="news"><div class="m"><i class="${n.o ? 'o' : ''}">${esc(n.tag)}</i><em>${n.meta}</em></div><b>${esc(n.title)}</b><p>${t}</p><div class="src">Leer la fuente${ICON.arrow}</div></div>`).join('')}</div>
     <div class="ml-bottom"><div class="ml-more">+ 7 novedades más</div>
     <div class="ml-quiz">${ICON.bolt}Pregunta relámpago: ¿te atreves?</div>
     <div class="ml-btns ml-pulse">

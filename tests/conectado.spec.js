@@ -11,6 +11,12 @@ function ultimoCorreo(para) {
   if (!txt) throw new Error(`no hay correo para ${para}`);
   return txt;
 }
+// el HTML del último correo a esa persona (para los enlaces que solo van en el HTML, como el «¿Te ha servido?»)
+function ultimoHtml(para) {
+  const nombres = readdirSync(BUZON).filter(f => f.endsWith('.txt')).sort().reverse();
+  const n = nombres.find(f => readFileSync(path.join(BUZON, f), 'utf8').startsWith(`Para: ${para}`));
+  return readFileSync(path.join(BUZON, n.replace(/\.txt$/, '.html')), 'utf8');
+}
 const innerWidthDe = info => info.project.use.viewport.width;
 const enlace = (txt, etiqueta) => txt.match(new RegExp(`${etiqueta}: (\\S+)`))[1];
 
@@ -43,7 +49,8 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#screen .news').first()).toContainText('Prueba:');
     await expect(page.locator('#screen .ml-hi')).toContainText('10 novedades', { useInnerText: false });
     // la estrella: ver el boletín cuenta como abrirlo esta semana
-    await expect(page.locator('#screen .estrella')).toHaveText('★ 1');
+    await expect(page.locator('#screen .estrella')).toHaveText('1');
+    await expect(page.locator('#screen .estrella svg')).toBeVisible();
     await expect(page.locator('#insignia')).toBeVisible();
     await esperar(800); await sinProblemas('boletín real');
     await expect(page.locator('#previewBox .cap')).toHaveText('Tu boletín de esta semana');
@@ -82,6 +89,8 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#nota')).toHaveClass(/on/);
     await expect(page.locator('#nota a.btn')).toHaveAttribute('href', /^https:\/\//);
     await expect(page.locator('#nota a.btn')).toHaveAttribute('rel', /noreferrer/);
+    await page.click('#nota .vt[data-v="1"]');
+    await expect(page.locator('#nota .vt[data-v="1"]')).toHaveClass(/on/);
     expect(await page.evaluate(() => { const r = document.querySelector('#notaSheet').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), 'la hoja cabe').toBe(true);
     await page.keyboard.press('Escape'); await esperar(400);
     await page.click('#screen [data-act=quiz]'); await esperar(500);
@@ -103,8 +112,16 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await panel.fill('#usuario', 'admin'); await panel.fill('#contrasena', 'equivocada'); await panel.click('#entrar button');
     await expect(panel.locator('#error')).toContainText(/usuario o contraseña/i);
     await panel.fill('#contrasena', 'contrasena-de-prueba'); await panel.click('#entrar button');
-    await expect(panel.locator('#panel .tarjetas')).toBeVisible();
+    await expect(panel.locator('#panel .tarjetas').first()).toBeVisible();
     await expect(panel.locator('#panel')).toContainText('Últimos 30 días');
+    await expect(panel.locator('#panel')).toContainText('¿Les ha servido?');
+    await panel.selectOption('#vProf', 'enf'); await panel.selectOption('#vEsp', 'Enfermería Pediátrica');
+    await panel.selectOption('#vTemas', ['Vacunas']); await panel.selectOption('#vNivel', '2');
+    await panel.click('#vista button');
+    await expect(panel.locator('#vMarco')).toBeVisible({ timeout: 30_000 });
+    expect(await panel.locator('#vMarco').getAttribute('srcdoc')).toMatch(/Nuberu semanal[\s\S]*Enf\. Pediátrica/);
+    await panel.fill('#eCorreo', correo); await panel.click('#enviar button');
+    await expect(panel.locator('#eEstado')).toContainText(/confirm/i);
     expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sin desplazamiento lateral').toBe(true);
     await panel.click('#salir');
     await expect(panel.locator('#entrar')).toBeVisible();
@@ -131,6 +148,20 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await llega('Nuberu ·');
     txt = ultimoCorreo(correo);
     expect(txt, 'el boletín por correo trae las fechas').toContain('Fechas que vienen');
+    const voto = ultimoHtml(correo).match(/href="([^"]*\/voto\?[^"]*?n=9&amp;v=-1)"/)[1].replace(/&amp;/g, '&');
+    const bid = new URL(voto).searchParams.get('b'), tok = new URL(voto).searchParams.get('t');
+    const votoDe = async () => (await (await request.get(`/api/boletines/${bid}?t=${tok}`)).json()).boletin.items[9].voto;
+    expect(await (await request.get(voto)).text(), 'abrir el enlace (como un analizador) no vota').toContain('Confírmalo con un toque');
+    expect(await votoDe()).toBeUndefined();
+    await page.goto(voto);
+    // ni ejecutar el JavaScript de la página vota (algunos analizadores lo hacen): hace falta tocar el botón
+    await expect(page.locator('#botones button.elegido')).toHaveText('No');
+    expect(page.url(), 'el token sale de la dirección').not.toContain('t=');
+    await esperar(500);
+    expect(await votoDe(), 'cargar la página no vota').toBeUndefined();
+    await page.locator('#botones button[data-v="-1"]').click();
+    await expect(page.locator('#titulo')).toHaveText('¡Gracias!');
+    expect(await votoDe()).toBe(-1);
     expect(txt).toMatch(/Añadir al calendario: \S+\/api\/fechas\/[a-f0-9]{12}\.ics/);
   });
   const token = new URL(enlace(txt, 'Más complejo')).searchParams.get('t');
@@ -146,7 +177,19 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#toPreview')).toHaveText('Ver el próximo boletín');
     await page.click('#toPreview');
     await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
-    await expect(page.locator('#screen .news').first()).toContainText('nivel Tormenta', { timeout: 20_000 });
+    await expect(page.locator('#screen .ml-tags')).toContainText('Nivel: Tormenta', { timeout: 20_000 });
+    const b = (await (await request.get(`/api/suscripcion?t=${token}`)).json()).boletin;
+    expect(b.nivel).toBe(2);
+    expect(b.items.some(i => i.nivel === 2 && !i.bajado), 'hay noticias en Tormenta').toBe(true);
+    // la que no da para Tormenta va en Chaparrón, y la web lo dice en la noticia y al leerla
+    const k = b.items.findIndex(i => i.bajado && !i.sinIA);
+    expect(k, 'alguna noticia de las de muestra baja a Chaparrón').toBeGreaterThanOrEqual(0);
+    const n = page.locator(`#screen .news[data-leer="${k}"]`);
+    for (let i = 0; i < 10 && !(await n.isVisible()); i++) { await page.click('#screen .ml-more'); await esperar(300); }
+    await expect(n.locator('.bajada')).toHaveText('Chaparrón');
+    await n.click();
+    await expect(page.locator('#notaSheet')).toContainText('la fuente no da para Tormenta');
+    await page.locator('#notaSheet [data-close]').click();
   });
 
   await test.step('baja desde el correo: pide confirmarla con un clic (los escáneres de correo no dan de baja) y se puede anular', async () => {

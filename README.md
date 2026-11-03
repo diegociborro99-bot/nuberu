@@ -12,8 +12,8 @@ Este repositorio contiene la **demo que funciona de verdad**: la interfaz de alt
 2. **Nuberu busca** en PubMed, organismos oficiales, revistas médicas, prensa sanitaria y, para los temas no laborales, medios de referencia (ver [Fuentes](#fuentes)).
 3. **Filtra y resume**: la IA elige 10 noticias respetando la regla del 50 % (5 de la especialidad y 5 repartidas entre tus temas; sin temas, las 10 de la especialidad) y las resume en español al nivel elegido, solo con lo que dice la fuente. Cada tarea la hace el modelo justo para ella (ver [Costes](#costes)).
 4. **Te llega el boletín** al correo (y lo ves al momento en el móvil de la vista previa): con la pregunta relámpago, los botones **Más complejo**, **Más sencillo** y **Añadir tema**, y la baja en un clic. Cada semana que lo abres ganas una **estrella** (la insignia naranja de la nube); solo la ves tú.
-5. **Fechas para ti**: Nuberu deduce quién eres por tu especialidad (por ejemplo, «Cardiología» en Medicina es un cardiólogo) y busca las fechas que te importan: congresos de tus sociedades científicas y sus plazos, convocatorias, oposiciones, normas que entran en vigor, días mundiales y cursos. También busca las de tus temas. Salen en el boletín (botón «📅 N fechas» en la web y «Fechas que vienen» en el correo), con su fuente y «Añadir al calendario».
-6. **Tú decides**: los botones del correo cambian tus preferencias de verdad. Para volver a entrar, pon tu correo en la web: si ya estás suscrito, te llega un **código de 6 cifras** y, al escribirlo, entras en tus preferencias. En la web, **Ver el próximo boletín** genera la siguiente entrega con los cambios, para enseñar en directo cómo se adapta.
+5. **Fechas para ti**: Nuberu deduce quién eres por tu especialidad (por ejemplo, «Cardiología» en Medicina es un cardiólogo) y busca las fechas que te importan: congresos de tus sociedades científicas y sus plazos, convocatorias, oposiciones, normas que entran en vigor, días mundiales y cursos. También busca las de tus temas. Salen en el boletín (botón del calendario con «N fechas» en la web y «Fechas que vienen» en el correo), con su fuente y «Añadir al calendario».
+6. **Tú decides**: los botones del correo cambian tus preferencias de verdad. En cada noticia, **«¿Te ha servido? Sí / No»** (en el correo y en la web): las valoraciones salen agregadas en el panel de administración. Para volver a entrar, pon tu correo en la web: si ya estás suscrito, te llega un **código de 6 cifras** y, al escribirlo, entras en tus preferencias. En la web, **Ver el próximo boletín** genera la siguiente entrega con los cambios, para enseñar en directo cómo se adapta.
 7. **Cada lunes a las 8:00** (hora de Madrid) llega el boletín de la semana a todas las suscripciones activas y confirmadas, sin intervención. Se prepara de madrugada en lote, a mitad de precio. Quien ya recibió uno esa semana (al darse de alta o al confirmar) no recibe otro.
 
 Mientras se genera, la nube cuenta en qué paso va (buscando, eligiendo, resumiendo, enviando). Lo que más tarda es la IA: cuenta con alrededor de un minuto.
@@ -87,6 +87,7 @@ Con la web publicada, el **cartel con QR** de la propia demo rellena solo la dir
 - **Si repites el alta con el mismo correo**, no entra en la cuenta: Nuberu manda a ese correo un enlace para entrar en las preferencias. Para enseñar el alta desde cero, usa otro correo del hospital (o añade un dominio de ensayo con `DOMINIOS_EXTRA`).
 - **Mira el límite diario de envíos de tu plan de Resend** si esperas que se apunte mucha gente: el lunes sale un correo por persona.
 - **Entra en el panel de gasto** (botón «Administrador» del pie, con tu usuario y contraseña) tras unas altas de prueba: verás lo que ha costado cada día y cada boletín.
+- **Para enseñarlo en directo**, el panel tiene dos botones: **«Ver el correo de…»** genera el correo de cualquier perfil (profesión, especialidad, temas y nivel) y lo muestra tal cual, sin darse de alta; **«Enviar ahora a…»** manda ya el boletín de la semana a una suscripción confirmada (cuenta como el de esa semana).
 - **Ten preparado el plan B**: `dist/index.html` en el portátil funciona sin conexión.
 - **Forzar el tema** para el proyector: añade `?dia` o `?noche` a la dirección. Si el texto se ve pequeño, amplía con Ctrl + (la página se reajusta sola).
 
@@ -114,6 +115,8 @@ server/
   boletin/ia.mjs        Claude: lista corta, elección y resúmenes (salidas estructuradas, escalado, caché de prompts)
   boletin/lote.mjs      peticiones en lote (Message Batches, a mitad de precio) con hora límite
   boletin/fechas.mjs    fechas para ti: grupos, comprobación de cada fecha en su fuente, agenda compartida y calendario (.ics)
+  boletin/textocompleto.mjs  texto completo en acceso abierto (Europe PMC) para los resúmenes Tormenta
+  voto.mjs              página del «¿Te ha servido?» del correo
   boletin/generar.mjs   orquesta el boletín por pasos, comparte lo caro y aplica el plan B
   boletin/correo.mjs    plantilla del correo y envío con Resend
   pruebas.mjs           modo pruebas: fuentes de muestra e IA simulada
@@ -125,6 +128,9 @@ tests/                  pruebas unitarias (node:test) y de extremo a extremo (Pl
 
 - **Todo enlazado.** El enlace a la fuente lo pone el código, nunca la IA. La IA solo puede elegir entre los candidatos que le da el código, y el código valida la elección (ids, cupos y regla del 50 %) y rellena los huecos.
 - **Solo lo que dice la fuente.** El resumen se basa únicamente en el texto de la fuente. El texto se trata como material, no como instrucciones. Nuberu informa, no prescribe.
+- **Tormenta honesta.** En Tormenta, una noticia clínica cuya fuente no da para tanto (una nota breve) se resume en Chaparrón y lo dice («Esta, a nivel Chaparrón: la fuente no da para más»); así nadie se queda sin novedades y no se gasta la gama potente en tres líneas. Si el artículo de PubMed está en **acceso abierto** (Europe PMC, con licencia que permite reutilizarlo), la IA lo resume con el **texto completo** (resultados, limitaciones y conclusiones enteros; introducción y métodos recortados), no solo con el abstract.
+- **Iconos propios, sin emojis.** El correo usa iconos de Nuberu en PNG (Gmail y Outlook no muestran SVG), servidos en `/correo/iconos/`; la web, el panel y la página del voto los dibujan en SVG. Se regeneran con `node scripts/iconos.mjs`.
+- **Valoraciones sin votos falsos.** El «Sí / No» del correo lleva a una página que pide confirmarlo con un toque: ni abrir el enlace ni ejecutar su JavaScript vota, porque los correos corporativos abren (y a veces ejecutan) todos los enlaces para analizarlos. En el panel solo cuentan los votos de correos confirmados.
 - **Fechas comprobadas.** Una fecha solo se acepta si la IA abrió la página de la fuente y la frase con esa fecha aparece tal cual en ella; si no, se descarta. Solo se guardan fechas futuras de los próximos 12 meses, siempre con su enlace. Si la búsqueda web falla o está desactivada en la organización de Anthropic, el boletín sale igual, sin fechas.
 - **Entrar con un código.** El código de 6 cifras llega al correo, vale una vez, caduca en 15 minutos y admite 5 intentos; como mucho se envían 3 por hora. Quien solo conoce un correo ajeno no puede entrar en su cuenta.
 - **Lo caro, una vez.** Cada resumen se genera una vez por artículo y nivel, aunque salga en muchos boletines; la lista corta, una vez por grupo y semana; la elección, una vez por perfil y semana (vale para los tres niveles).

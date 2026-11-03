@@ -34,7 +34,7 @@ function aplicarSuscripcion(s) { Object.assign(S, { email: s.email, prof: s.prof
 function pintarEstrellas() {
   $('#insignia').hidden = !(ONLINE.activo && S.estrellas > 0);
   // la insignia ocupa siempre su sitio (invisible sin estrellas): así no cambia el alto de la cabecera ya medida
-  const e = $('#screen .estrella'); if (e) { e.textContent = `★ ${S.estrellas}`; e.classList.toggle('vacia', !S.estrellas); }
+  const e = $('#screen .estrella'); if (e) { e.innerHTML = `${ICON.star}${Number(S.estrellas) || 0}`; e.classList.toggle('vacia', !S.estrellas); }
 }
 function contarVisto(b) {
   if (!b || !S.token || vistos.has(b.id)) return;
@@ -248,13 +248,13 @@ function renderPreviewReal(cuantas) {
   const nEsp = b.items.filter(n => n.grupo === 'especialidad').length, esp = esc(nice(b.especialidad));
   const sig = Math.min(k, fin + porPag), rango = fin + 1 === sig ? `${sig}` : `${fin + 1}–${sig}`;
   sc.innerHTML = `<div class="notch"></div>
-    <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal <i class="estrella${S.estrellas ? '' : ' vacia'}" title="Una estrella por cada semana que abres tu boletín">★ ${S.estrellas}</i></b><span>${fechaBoletin(b.creado)}</span></div>${(b.fechas || []).length ? `<button type="button" class="ml-cal" data-act="fechas" aria-label="Fechas para ti: ${b.fechas.length}">${ICON.cal}${b.fechas.length}<em>${b.fechas.length === 1 ? 'fecha' : 'fechas'}</em></button>` : ''}</div>
+    <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal <i class="estrella${S.estrellas ? '' : ' vacia'}" title="Una estrella por cada semana que abres tu boletín">${ICON.star}${Number(S.estrellas) || 0}</i></b><span>${fechaBoletin(b.creado)}</span></div>${(b.fechas || []).length ? `<button type="button" class="ml-cal" data-act="fechas" aria-label="Fechas para ti: ${b.fechas.length}">${ICON.cal}${b.fechas.length}<em>${b.fechas.length === 1 ? 'fecha' : 'fechas'}</em></button>` : ''}</div>
     <div class="ml-hi">¡Hola! Esta semana te traigo <b>${k} novedades</b>${nEsp < k ? `: ${nEsp} de ${esp} y ${k - nEsp} de tus temas.` : ` de ${esp}.`}</div>
     <div class="ml-tags"><span>Nivel: ${LEVELS[b.nivel].n}</span>${b.temas.slice(0, 1).map(x => `<span class="o">${esc(x)}</span>`).join('')}${b.temas.length > 1 ? `<span class="o">+${b.temas.length - 1} temas</span>` : ''}</div></div>
     <div class="ml-list real">${b.items.slice(ini, fin).map((n, j) => `<div class="news" role="button" tabindex="0" data-leer="${ini + j}" aria-label="Leer: ${esc(n.titular)}">
-      <div class="m"><i class="${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</i><em>${esc(n.tipo)} · ${esc(fuenteCorta(n.fuente))} · ${n.minutos} min</em></div>
-      <b>${esc(n.titular)}</b><p>${esc(n.resumen)}</p><div class="src">${n.sinIA ? 'Texto de la fuente, sin resumir · ' : ''}Leer más →</div></div>`).join('')}</div>
-    <div class="ml-bottom">${k > porPag ? `<button type="button" class="ml-more" data-act="mas">${fin < k ? `Ver más · ${rango} de ${k} →` : 'Volver al principio ↺'}</button>` : ''}
+      <div class="m"><i class="${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</i><em>${esc(n.tipo)} · ${esc(fuenteCorta(n.fuente))} · ${n.minutos} min${n.bajado && !n.sinIA ? ` · <span class="bajada" title="La fuente no da para ${LEVELS[S.boletin.nivel].n}">${LEVELS[n.nivel].n}</span>` : ''}</em></div>
+      <b>${esc(n.titular)}</b><p>${esc(n.resumen)}</p><div class="src">${n.sinIA ? 'Texto de la fuente, sin resumir · ' : ''}Leer más${ICON.arrow}</div></div>`).join('')}</div>
+    <div class="ml-bottom">${k > porPag ? `<button type="button" class="ml-more" data-act="mas">${fin < k ? `Ver más · ${rango} de ${k}${ICON.arrow}` : `Volver al principio${ICON.restart}`}</button>` : ''}
     ${b.pregunta ? `<button type="button" class="ml-quiz" data-act="quiz">${ICON.bolt}Pregunta relámpago<span class="largo">: ¿te atreves?</span></button>` : ''}
     <div class="ml-btns ml-pulse">
       <button type="button" data-act="up" ${S.level === 2 ? 'disabled style="opacity:.5"' : ''}>${ICON.up}Más complejo</button>
@@ -294,9 +294,27 @@ function abrirNoticia(n) {
   const u = enlaceSeguro(n.url);
   $('#notaSheet').innerHTML = `<div class="nm"><span class="tag ${n.grupo !== 'especialidad' ? 'o' : ''}">${esc(n.etiqueta)}</span><span>${esc(n.tipo)} · ${esc(n.fuente)}${n.fecha ? ` · ${esc(n.fecha.split('-').reverse().join('/'))}` : ''}</span></div>
     <h3 id="t-nota">${esc(n.titular)}</h3><p class="cuerpo">${esc(n.resumen)}</p>
-    ${n.sinIA ? '<p class="fine">Texto original de la fuente, sin resumir.</p>' : `<p class="fine">Resumen generado con IA a partir de la fuente, a nivel ${LEVELS[S.boletin ? S.boletin.nivel : S.level].n}. Nuberu informa, no prescribe.</p>`}
+    ${n.sinIA ? '<p class="fine">Texto original de la fuente, sin resumir.</p>' : `<p class="fine">Resumen generado con IA a partir ${n.textoCompleto ? 'del artículo completo en acceso abierto' : 'de la fuente'}, a nivel ${LEVELS[Number.isInteger(n.nivel) ? n.nivel : S.boletin ? S.boletin.nivel : S.level].n}${n.bajado ? ` (la fuente no da para ${LEVELS[Math.min(2, (Number.isInteger(n.nivel) ? n.nivel : 1) + 1)].n})` : ''}. Nuberu informa, no prescribe.</p>`}
+    ${puedeVotar(n) ? `<div class="voto" role="group" aria-label="¿Te ha servido?"><span>¿Te ha servido?</span>${[[1, `${ICON.thumbUp}Sí`], [-1, `${ICON.thumbDown}No`]].map(([v, t]) => `<button type="button" class="vt${n.voto === v ? ' on' : ''}" data-v="${v}" aria-pressed="${n.voto === v}">${t}</button>`).join('')}</div>` : ''}
     <div class="row">${u ? `<a class="btn primary" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Leer la fuente original</a>` : ''}<button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
+  $$('#notaSheet .vt').forEach(btn => btn.addEventListener('click', () => votar(n, +btn.dataset.v)));
   buzz(6); openOverlay('nota');
+}
+/* ---------- «¿Te ha servido?» ---------- */
+const puedeVotar = n => ONLINE.activo && !!S.token && !!S.boletin && S.boletin.items.indexOf(n) >= 0;
+async function votar(n, v) {
+  const k = S.boletin.items.indexOf(n); if (k < 0) return;
+  // los botones de esta noticia: si al volver la respuesta la hoja ya enseña otra, estos ya no están y no se toca nada
+  const botones = $$('#notaSheet .vt');
+  botones.forEach(b => { b.disabled = true; });
+  buzz(8);
+  try {
+    await api('POST', `/api/boletines/${encodeURIComponent(S.boletin.id)}/voto`, { n: k, v });
+    n.voto = v;
+    botones.forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    if (v === 1) { happy(); say('¡Me alegro! Lo tendré en cuenta.'); } else { wink(); say('Tomo nota: afinaré la próxima.'); }
+  } catch (e) { toast(e.message); }
+  finally { botones.forEach(b => { b.disabled = false; }); }
 }
 /* ---------- fechas para ti ---------- */
 const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];

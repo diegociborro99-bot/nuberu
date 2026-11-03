@@ -332,6 +332,7 @@ h2{font:700 clamp(21px,1.9vw + 10px,30px)/1.15 'Poppins',sans-serif;color:var(--
 .ml-head span{font:500 10.5px 'Inter';color:#5E6E87}
 .ml-head .ml-cal{margin-left:auto;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;border:0;border-radius:99px;padding:4px 9px;background:#EAF3FF;color:#0B63C9;font:600 10.5px 'Inter';cursor:pointer;white-space:nowrap}
 .ml-head .ml-cal svg{width:12px;height:12px;flex:0 0 12px}
+.news .m em .bajada{font-style:normal;font-weight:600;color:#A85000}
 .ml-head .ml-cal em{font-style:normal}
 .ml-head .ml-cal.corta em{display:none}
 .ml-head>div{min-width:0}
@@ -347,6 +348,9 @@ h2{font:700 clamp(21px,1.9vw + 10px,30px)/1.15 'Poppins',sans-serif;color:var(--
 .nota .fechas .fl{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:5px;font:600 12.5px 'Inter'}
 .nota .fechas .fl a{color:var(--blue-t);padding:4px 0}
 .nota .tag svg{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
+.nota .voto{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px;font:500 13px 'Inter';color:var(--muted)}
+.nota .voto .vt{min-height:34px;padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--surf);color:var(--ink);font:600 13px 'Inter';cursor:pointer}
+.nota .voto .vt.on{background:rgba(16,132,252,.12);border-color:rgba(16,132,252,.55);color:var(--blue-t)}
 .ml-hi{background:#1572E0;color:#fff;border-radius:12px;padding:9px 11px;font:500 11.5px/1.4 'Poppins',sans-serif;margin-bottom:8px}
 .ml-hi b{font-weight:700}
 .ml-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
@@ -587,8 +591,12 @@ button.ml-quiz{width:100%;border:0;text-align:left;cursor:pointer}
 #mascot .insignia{position:absolute;right:6%;bottom:4%;width:23%;aspect-ratio:1;border-radius:50%;background:var(--orange);color:#fff;
   display:grid;place-items:center;font:700 64px/1 'Poppins',sans-serif;box-shadow:0 6px 18px rgba(255,150,0,.35),0 0 0 6px var(--bg)}
 #mascot .insignia[hidden]{display:none}
+#mascot .insignia svg{width:58%;height:58%}
 .ml-head .estrella{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:99px;background:#FF9600;color:#fff;font:normal 700 10px/1.5 'Poppins',sans-serif;vertical-align:1px}
 .ml-head .estrella.vacia{visibility:hidden}
+.ml-head .estrella svg{width:.95em;height:.95em;margin-right:2px;vertical-align:-.12em}
+.news .src svg,.ml-more svg{width:1.05em;height:1.05em;margin-left:3px;vertical-align:-.18em}
+.nota .voto .vt{display:inline-flex;align-items:center;gap:6px}.nota .voto .vt svg{width:16px;height:16px;flex:0 0 16px}
 .p-done.narrow .ml-head .estrella{font-size:11.5px}
 .screen.muy .ml-list.real .news p{-webkit-line-clamp:1}
 .screen.muy .ml-list.real .news b{-webkit-line-clamp:2}

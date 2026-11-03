@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Muestra inventada con la estructura JATS de Europe PMC (fullTextXML); el texto no procede de ningún artículo. -->
+<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article">
+<front><article-meta>
+<title-group><article-title>Ensayo de prueba sobre catéteres venosos</article-title></title-group>
+<permissions><license license-type="open-access" xlink:href="https://creativecommons.org/licenses/by/4.0/"><license-p>CC BY 4.0</license-p></license></permissions>
+<counts><fig-count count="1"/><table-count count="1"/><ref-count count="1"/></counts>
+<abstract><sec><title>Objective</title><p>To compare two dressings for peripheral venous catheters.</p></sec><sec><title>Results</title><p>Among 412 patients, phlebitis occurred in 4.1% vs 9.8% (RR 0.42; 95% CI 0.21&#x2013;0.83).</p></sec></abstract>
+</article-meta></front>
+<body>
+<sec><title>Introduction</title><p>Peripheral catheters are the most common invasive device in hospitals <xref ref-type="bibr" rid="b1">1</xref>. INTRO-RELLENO</p></sec>
+<sec><title>Materials and methods</title>
+<sec><title>Patient cohort</title><p>We enrolled adults admitted to two medical wards between 2021 and 2023. METODOS-RELLENO</p></sec>
+<sec><title>Statistical analysis</title><p>Risk ratios were computed with 95% confidence intervals.</p></sec>
+</sec>
+<sec><title>Results</title><p>Phlebitis occurred in 9 of 218 patients (4.1%) with the new dressing and 19 of 194 (9.8%) with the standard one.</p>
+<table-wrap id="t1"><label>Table 1</label><caption><p>TABLA-NO-DEBE-SALIR</p></caption></table-wrap>
+<fig id="f1"><caption><p>FIGURA-NO-DEBE-SALIR</p></caption></fig></sec>
+<sec><title>Discussion</title><p>The new dressing halved phlebitis. Limitations include the open-label design.</p></sec>
+<sec><title>Conclusions</title><p>The new dressing reduced phlebitis in hospitalised adults.</p></sec>
+</body>
+<back><ref-list><ref id="b1"><mixed-citation>REFERENCIA-NO-DEBE-SALIR</mixed-citation></ref></ref-list></back>
+</article>

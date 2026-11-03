@@ -142,7 +142,7 @@ test('generar: cada resumen se genera una sola vez por artículo y nivel', async
   const n = ia.resumidos.length;
   await generarBoletin(SUS, { ia, fuentes, cache });
   assert.equal(ia.resumidos.length, n, 'segunda vez, todo de la caché');
-  await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes, cache });
+  await generarBoletin({ ...SUS, nivel: 0 }, { ia, fuentes, cache });
   assert.equal(ia.resumidos.length, 2 * n, 'otro nivel, resúmenes nuevos');
 });
 
@@ -229,4 +229,87 @@ test('pasos: el boletín lleva su coste (lo que ha pagado él y cuánto ha reuti
   assert.equal('modelo' in b1, false);
   const b0 = await generarBoletin(SUS, { ia: null, fuentes, cache: cacheMem() });
   assert.deepEqual(b0.coste, { usd: 0, llamadas: 0, reutilizados: 0 });
+});
+
+// ---------- Tormenta que baja a Chaparrón cuando la fuente no da para más ----------
+const LARGO = 'Estudio aleatorizado con 412 pacientes. '.repeat(30);
+function iaNiveles({ insuficiente = () => false } = {}) {
+  const ia = iaFalsa(), pedidos = [];
+  const resumir = ia.resumir;
+  ia.resumir = async (a, nivel, op) => { pedidos.push({ id: a.id, nivel, completo: !!a.textoCompleto, largo: a.resumen.length }); const r = await resumir(a, nivel, op); return { ...r, suficiente: !insuficiente(a, nivel) }; };
+  ia.pedidos = pedidos;
+  return ia;
+}
+const conTextos = largos => ({ ...fuentes, buscarPubmed: async (q, o) => (await fuentes.buscarPubmed(q, o)).map(a => (largos.includes(a.id) ? { ...a, resumen: LARGO } : a)) });
+
+test('Tormenta: la noticia clínica con poco texto se resume en Chaparrón, sin pasar por la gama potente, y se avisa', async () => {
+  const ia = iaNiveles();
+  const b = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: conTextos(['pubmed:100']), cache: cacheMem() });
+  const largo = b.items.find(i => i.id === 'pubmed:100'), corto = b.items.find(i => i.id === 'pubmed:101');
+  assert.equal(largo.nivel, 2); assert.equal(largo.bajado, false);
+  assert.equal(corto.nivel, 1); assert.equal(corto.bajado, true);
+  assert.deepEqual(ia.pedidos.filter(p => p.id === 'pubmed:101').map(p => p.nivel), [1], 'directamente en Chaparrón');
+  const cocina = b.items.find(i => i.grupo === 'Cocina');
+  assert.equal(cocina.nivel, 2, 'lo no clínico se queda en Tormenta (la IA adapta el detalle)');
+  assert.equal(b.nivel, 2);
+});
+
+test('Tormenta: si la IA dice que la fuente no da para Tormenta, se usa el resumen Chaparrón', async () => {
+  const ia = iaNiveles({ insuficiente: (a, nivel) => nivel === 2 && a.id === 'pubmed:100' });
+  const b = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: conTextos(['pubmed:100']), cache: cacheMem() });
+  const i = b.items.find(x => x.id === 'pubmed:100');
+  assert.equal(i.nivel, 1); assert.equal(i.bajado, true); assert.match(i.resumen, /nivel 1/);
+  assert.deepEqual(ia.pedidos.filter(p => p.id === 'pubmed:100').map(p => p.nivel), [2, 1]);
+});
+
+test('Tormenta: con texto completo en abierto, la IA lo lee entero aunque el abstract sea corto', async () => {
+  const ia = iaNiveles(), vistos = [];
+  const textoCompleto = async a => { vistos.push(a.id); return a.id === 'pubmed:101' ? { texto: `Resumen: ...\n\n## Results\n${LARGO}`, licencia: 'cc by', pmcid: 'PMC1' } : null; };
+  const b = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes, cache: cacheMem(), textoCompleto });
+  const i = b.items.find(x => x.id === 'pubmed:101');
+  assert.equal(i.nivel, 2); assert.equal(i.textoCompleto, true);
+  const p = ia.pedidos.find(x => x.id === 'pubmed:101');
+  assert.equal(p.completo, true); assert.ok(p.largo > 1000);
+  assert.ok(!vistos.includes('cocina:1'), 'solo para lo clínico');
+  // en Chaparrón u Orbayu no se pide el texto completo
+  vistos.length = 0;
+  await generarBoletin({ ...SUS, nivel: 1 }, { ia, fuentes, cache: cacheMem(), textoCompleto });
+  assert.equal(vistos.length, 0);
+});
+
+test('Tormenta: el resumen hecho con el texto completo se guarda aparte; la marca dice siempre de dónde salió', async () => {
+  const ia = iaNiveles(), cache = cacheMem();
+  let hay = false; const pedidas = [];
+  const textoCompleto = async a => { pedidas.push(a.id); return hay && a.id === 'pubmed:100' ? { texto: `Resumen: ...\n\n## Results\n${LARGO}`, licencia: 'cc by', pmcid: 'PMC1' } : null; };
+  const f = conTextos(['pubmed:100']);
+  // 1) sin texto completo (Europe PMC caído): resumen con el abstract, sin la marca
+  const b1 = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: f, cache, textoCompleto });
+  assert.equal(b1.items.find(i => i.id === 'pubmed:100').textoCompleto, false);
+  // 2) ya hay texto completo: se resume con él (no vale el del abstract guardado) y lleva la marca
+  hay = true;
+  const b2 = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: f, cache, textoCompleto });
+  assert.equal(b2.items.find(i => i.id === 'pubmed:100').textoCompleto, true);
+  assert.deepEqual(ia.pedidos.filter(p => p.id === 'pubmed:100').map(p => p.completo), [false, true]);
+  assert.ok(cache.m.has('pubmed:100:2') && cache.m.has('pubmed:100:2:tc'));
+  // 3) con el resumen del texto completo ya hecho, ni se vuelve a pedir el texto
+  pedidas.length = 0;
+  const b3 = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: f, cache, textoCompleto });
+  assert.equal(b3.items.find(i => i.id === 'pubmed:100').textoCompleto, true);
+  assert.ok(pedidas.length > 0 && !pedidas.includes('pubmed:100'), 'solo se pide para las demás clínicas');
+});
+
+test('Tormenta: si la IA falla, la noticia sale sin resumir y sin decir «artículo completo»', async () => {
+  const ia = iaNiveles();
+  ia.resumir = async () => { throw new Error('IA caída'); };
+  const textoCompleto = async a => (a.id === 'pubmed:101' ? { texto: `## Results\n${LARGO}`, licencia: 'cc by', pmcid: 'PMC1' } : null);
+  const b = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes, cache: cacheMem(), textoCompleto, registro: { warn() {} } });
+  const i = b.items.find(x => x.id === 'pubmed:101');
+  assert.equal(i.sinIA, true); assert.equal(i.textoCompleto, false);
+});
+
+test('Chaparrón y Orbayu no cambian: el nivel pedido para todas', async () => {
+  for (const nivel of [0, 1]) {
+    const b = await generarBoletin({ ...SUS, nivel }, { ia: iaNiveles(), fuentes, cache: cacheMem() });
+    assert.ok(b.items.every(i => i.nivel === nivel && !i.bajado));
+  }
 });

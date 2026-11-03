@@ -1,12 +1,15 @@
 // Servidor HTTP de Nuberu (sin framework): sirve la página y la API de suscripción, genera los boletines
 // en segundo plano (con una cola para no saturar PubMed ni la IA) y aplica los límites de la demo pública.
 import { randomUUID, randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
-import { validarAlta, validarCambios, validarCorreo, ErrorHttp } from './validacion.mjs';
+import { validarAlta, validarCambios, validarCorreo, validarPerfil, ErrorHttp } from './validacion.mjs';
+import { componerCorreo } from './boletin/correo.mjs';
 import { semanaISO } from './semana.mjs';
 import { enlaces } from './enlaces.mjs';
 import { informeCostes } from './costes.mjs';
 import { paginaAdmin } from './admin.mjs';
 import { calendario } from './boletin/fechas.mjs';
+import { paginaVoto } from './voto.mjs';
+import { informeValoraciones } from './costes.mjs';
 
 const MAX_CUERPO = 16 * 1024, HORA = 3600e3, CODIGO_MIN = 15, CODIGO_INTENTOS = 5;
 const SEGURIDAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
@@ -37,8 +40,8 @@ const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...
 // usuario y contraseña del panel: misma forma Unicode (una «ñ» puede llegar como un carácter o como n + tilde) y sin espacios sobrantes
 const huella = s => createHash('sha256').update(String(s).normalize('NFC').trim()).digest();
 
-export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
-  const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map(), codigos = new Map();
+export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, iconos = {}, registro = console, ahora = Date.now }) {
+  const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map(), codigos = new Map(), trabajosAdmin = new Map();
   let activos = 0;
 
   // ventana deslizante en memoria: true si cabe una más
@@ -118,6 +121,16 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
     if (b && !b.enviado && base) enviarYMarcar(b, s, base);
   }
 
+  /* ---------- botones de la demo del panel: trabajos en segundo plano que la página consulta ---------- */
+  function trabajoAdmin(tipo, fn) {
+    for (const [k, t] of trabajosAdmin) if (Date.now() - t.creado > HORA) trabajosAdmin.delete(k);
+    const t = { id: randomUUID(), tipo, estado: 'en-curso', fase: 'cola', creado: Date.now(), html: null, envio: null, error: null };
+    trabajosAdmin.set(t.id, t);
+    Promise.resolve().then(() => fn(t)).then(() => { t.estado = 'listo'; t.fase = 'listo'; })
+      .catch(e => { registro.error(`Demo (${tipo}): ${e.stack || e.message}`); t.estado = 'error'; t.error = e.message || 'No se ha podido completar.'; });
+    return t;
+  }
+
   /** Comprueba los límites y pone el boletín en la cola. Devuelve el trabajo. */
   function lanzar(s, base) {
     const enCurso = [...trabajos.values()].find(t => t.suscripcionId === s.id && t.estado === 'en-curso');
@@ -139,6 +152,8 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
       return responder(res, 200, pagina(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'" });
     }
     if (m === 'GET' && ruta === '/salud') return responder(res, 200, 'ok');
+    // «¿Te ha servido?» desde el correo: la página no vota al abrirse; su JavaScript manda el voto (con el token de la dirección)
+    if (m === 'GET' && ruta === '/voto') return responder(res, 200, paginaVoto(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-robots-tag': 'noindex' });
     const ap = m === 'GET' && ruta.match(/^\/e\/([\w-]+)\/([\w-]+)\.gif$/);
     if (ap) {
       // imagen del correo: si se carga, se ha abierto el boletín esa semana (la estrella). Responde igual pase lo que pase.
@@ -156,6 +171,9 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
       return res.end(calendario(f, { ahora: new Date(ahora()) }));
     }
     if (m === 'GET' && ruta === '/correo/nuberu.png' && png) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(png); }
+    // iconos del correo: solo los de la lista (nada de rutas libres)
+    const icono = m === 'GET' && ruta.match(/^\/correo\/iconos\/([a-z-]+)\.png$/);
+    if (icono && Object.hasOwn(iconos, icono[1])) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(iconos[icono[1]]); }
     if (m === 'GET' && ruta === '/api/estado') return responder(res, 200, { ok: true, ia: !!ia, correo: !!config.resendKey, dominios: config.dominios, admin: !!config.admin });
     if (ruta === '/admin' || ruta.startsWith('/api/admin/')) {
       // panel de gasto, solo para quien administra: usuario y contraseña (variables de entorno) → sesión con caducidad
@@ -172,9 +190,46 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
       }
       const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       if (m === 'POST' && ruta === '/api/admin/salir') { await leerCuerpo(req, { json: false }); sesiones.delete(token); return responder(res, 200, { ok: true }); }
+      if (!(sesiones.get(token) > ahora())) { sesiones.delete(token); throw new ErrorHttp(401, 'Sesión caducada o no válida. Vuelve a entrar.'); }
       if (m === 'GET' && ruta === '/api/admin/costes') {
-        if (!(sesiones.get(token) > ahora())) { sesiones.delete(token); throw new ErrorHttp(401, 'Sesión caducada o no válida. Vuelve a entrar.'); }
-        return responder(res, 200, informeCostes(almacen.gastos(), { cambio: config.cambioEUR }));
+        // las valoraciones, solo de correos confirmados: sin buzón del hospital no hay votos que cuenten
+        const confirmadas = new Set(almacen.suscripciones().filter(confirmada).map(s => s.id));
+        return responder(res, 200, { ...informeCostes(almacen.gastos(), { cambio: config.cambioEUR }), valoraciones: informeValoraciones(almacen.boletines().filter(b => confirmadas.has(b.suscripcionId)), { ahora: ahora() }) });
+      }
+      if (m === 'POST' && ruta === '/api/admin/vista') {
+        // el correo de cualquier perfil, generado como uno de verdad pero sin guardarlo en nadie ni contar como abierto
+        const perfil = validarPerfil(await leerCuerpo(req)), base = baseDe(req) || 'https://nuberu.invalid';
+        const t = trabajoAdmin('vista', async t => {
+          const b = await crearBoletin(perfil, { progreso: f => { t.fase = f; } });
+          almacen.contarGenerado();   // gasta IA como uno de verdad: cuenta en «por boletín» del panel
+          t.html = componerCorreo(b, { email: 'vista-previa@nuberu', semanas: [] }, { ...enlaces(base, 'vista-previa', b.id), apertura: '' }, { hospital: config.hospital }).html;
+        });
+        return responder(res, 202, { trabajo: t.id });
+      }
+      if (m === 'POST' && ruta === '/api/admin/enviar') {
+        // el boletín de la semana, ya, a una suscripción activa y confirmada (cuenta como el de esta semana)
+        const c = await leerCuerpo(req), s = almacen.porEmail(validarCorreo(c.email, config.dominios));
+        if (!s) throw new ErrorHttp(404, 'No hay ninguna suscripción con ese correo.');
+        if (!s.activa) throw new ErrorHttp(409, 'Esa suscripción está dada de baja.');
+        if (!confirmada(s)) throw new ErrorHttp(409, 'Ese correo aún no está confirmado: no se le envía nada hasta que lo confirme.');
+        const base = baseDe(req);
+        if (!base) throw new ErrorHttp(400, 'Falta NUBERU_URL: los enlaces del correo no tendrían dirección.');
+        const t = trabajoAdmin('enviar', async t => {
+          const b = { ...(await crearBoletin({ especialidad: s.especialidad, prof: s.prof, temas: [...s.temas], nivel: s.nivel }, { progreso: f => { t.fase = f; } })), semana: semanaISO() };
+          almacen.guardarBoletin(b, s.id);
+          // mientras se generaba, pudo darse de baja: entonces no se le envía
+          if (!s.activa || !confirmada(s)) throw new Error('Se ha dado de baja mientras se preparaba: no se le envía.');
+          t.fase = 'enviando';
+          t.envio = await enviarYMarcar(b, s, base);
+          if (!t.envio.ok) throw new Error(t.envio.error || 'No se ha podido enviar el correo.');
+        });
+        return responder(res, 202, { trabajo: t.id });
+      }
+      const demo = m === 'GET' && ruta.match(/^\/api\/admin\/(vista|enviar)\/([\w-]+)$/);
+      if (demo) {
+        const t = trabajosAdmin.get(demo[2]);
+        if (!t || t.tipo !== demo[1]) throw new ErrorHttp(404, 'Trabajo no encontrado.');
+        return responder(res, 200, { estado: t.estado, fase: t.fase, html: t.html, envio: t.envio, error: t.error });
       }
       throw new ErrorHttp(404, 'No encontrado.');
     }
@@ -260,6 +315,14 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
       if (!tr || tr.suscripcionId !== s.id) throw new ErrorHttp(404, 'Trabajo no encontrado.');
       return responder(res, 200, { estado: tr.estado, fase: tr.fase, detalle: tr.detalle, error: tr.error || null, envio: tr.envio || null,
         boletin: tr.estado === 'listo' ? sinInterno(almacen.boletin(tr.boletinId)) : null });
+    }
+    if (m === 'POST' && (id = ruta.match(/^\/api\/boletines\/([\w-]+)\/voto$/)?.[1])) {
+      const c = await leerCuerpo(req), t = tokenDe(req, url, c), s = typeof t === 'string' && almacen.porToken(t), b = almacen.boletin(id);
+      if (!s || !b || b.suscripcionId !== s.id) throw new ErrorHttp(404, 'Boletín no encontrado.');
+      if (!Number.isInteger(c.n) || c.n < 0 || c.n >= (b.items || []).length || (c.v !== 1 && c.v !== -1)) throw new ErrorHttp(400, 'Valoración no válida.');
+      if (!cabe(`voto:${s.id}`, 300)) throw new ErrorHttp(429, 'Demasiadas valoraciones seguidas. Prueba en un rato.');
+      almacen.votar(b.id, c.n, c.v);
+      return responder(res, 200, { ok: true });
     }
     if (m === 'POST' && (id = ruta.match(/^\/api\/boletines\/([\w-]+)\/visto$/)?.[1])) {
       const c = await leerCuerpo(req), s = suscripcionDe(tokenDe(req, url, c)), b = almacen.boletin(id);
