@@ -73,6 +73,25 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await page.keyboard.press('Escape'); await esperar(400);
   });
 
+  await test.step('el botón «Administrador» del pie lleva al panel de gasto, que pide usuario y contraseña', async () => {
+    const enlace = page.locator('#adminLink');
+    await expect(enlace).toBeVisible();
+    await sinProblemas('con el botón de administrador');
+    const panel = await page.context().newPage();
+    await panel.goto(new URL(await enlace.getAttribute('href'), page.url()).href);
+    await expect(panel.locator('#entrar')).toBeVisible();
+    await expect(panel.locator('#panel')).toBeHidden();
+    await panel.fill('#usuario', 'admin'); await panel.fill('#contrasena', 'equivocada'); await panel.click('#entrar button');
+    await expect(panel.locator('#error')).toContainText(/usuario o contraseña/i);
+    await panel.fill('#contrasena', 'contrasena-de-prueba'); await panel.click('#entrar button');
+    await expect(panel.locator('#panel .tarjetas')).toBeVisible();
+    await expect(panel.locator('#panel')).toContainText('Últimos 30 días');
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sin desplazamiento lateral').toBe(true);
+    await panel.click('#salir');
+    await expect(panel.locator('#entrar')).toBeVisible();
+    await panel.close();
+  });
+
   await test.step('el cartel apunta a la dirección pública, sin ?dia ni ?noche', async () => {
     await page.click('#openPoster'); await esperar(600);
     await expect(page.locator('#pUrl')).toHaveValue(new URL('/', page.url()).href);

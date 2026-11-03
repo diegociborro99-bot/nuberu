@@ -50,7 +50,8 @@ Para trabajar solo en la interfaz, sin servidor: `npm run dev` (http://localhost
 | `NUBERU_URL` | Sí, en producción | Dirección pública de la demo (p. ej. `https://nuberu-demo.up.railway.app`); con ella se construyen los enlaces del correo. En Railway se toma sola del dominio público si no se define |
 | `DATA_DIR` | Sí, en producción | Carpeta de datos (suscripciones, boletines, resúmenes). En Railway, la del volumen: `/data` |
 | `NCBI_API_KEY`, `NCBI_EMAIL` | Recomendadas | Clave gratuita de NCBI: sube el límite de PubMed de 3 a 10 peticiones por segundo |
-| `NUBERU_ADMIN` | Recomendada | Clave del panel de costes (`/admin`), de 12 caracteres o más. Sin ella, no hay panel |
+| `NUBERU_ADMIN_USUARIO`, `NUBERU_ADMIN_CONTRASENA` | Recomendadas | Usuario (por defecto `admin`) y contraseña (8 caracteres o más) del panel de gasto. Con ellas aparece el botón «Administrador» en el pie de la web; sin contraseña, no hay panel |
+| `NUBERU_ADMIN_HORAS` | No | Horas que dura la sesión del panel (por defecto 8) |
 | `NUBERU_MODELO_LIGERO`, `NUBERU_MODELO_INTERMEDIO`, `NUBERU_MODELO_POTENTE` | No | Modelo de cada gama. Por defecto `claude-haiku-5-5`, `claude-sonnet-5-5` y `claude-opus-5-5` |
 | `NUBERU_ESFUERZO_SELECCION`, `NUBERU_ESFUERZO_RESUMEN` | No | Esfuerzo de razonamiento (`low`, `medium`, `high`…). Por defecto `medium`; `low` es más rápido y barato |
 | `NUBERU_ENVIO_SEMANAL` | No | `0` desactiva el envío automático de los lunes. Necesita `NUBERU_URL`. En el modo pruebas está apagado salvo con `1` |
@@ -73,7 +74,7 @@ Los nombres de los menús pueden cambiar; los pasos son estos:
 2. **Proyecto.** En [railway.com](https://railway.com): **New Project → Deploy from GitHub repo** → `nuberu`. Elige la rama con esta demo, o `main` si ya está fusionada.
 3. **Volumen.** Añade un **Volume** al servicio y móntalo en `/data`. Sin volumen, las suscripciones se pierden en cada despliegue.
 4. **Dominio.** **Settings → Networking → Generate Domain**. Copia la dirección.
-5. **Variables.** En **Variables** añade `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `DATA_DIR=/data`, `NUBERU_URL=https://…` (la del paso 4) y `NUBERU_ADMIN` (una clave larga para el panel de costes), y opcionalmente `NCBI_API_KEY` y `NCBI_EMAIL`.
+5. **Variables.** En **Variables** añade `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `DATA_DIR=/data`, `NUBERU_URL=https://…` (la del paso 4) y `NUBERU_ADMIN_USUARIO` y `NUBERU_ADMIN_CONTRASENA` (para el panel de gasto), y opcionalmente `NCBI_API_KEY` y `NCBI_EMAIL`.
 6. **Arranque.** Railway ejecuta `npm start` (en `package.json`). Como comprobación de salud puedes poner la ruta `/salud`.
 
 Con la web publicada, el **cartel con QR** de la propia demo rellena solo la dirección.
@@ -84,7 +85,7 @@ Con la web publicada, el **cartel con QR** de la propia demo rellena solo la dir
 - **Prueba los tres botones** desde el correo y la baja con su anulación.
 - **Si repites el alta con el mismo correo**, no entra en la cuenta: Nuberu manda a ese correo un enlace para entrar en las preferencias. Para enseñar el alta desde cero, usa otro correo del hospital (o añade un dominio de ensayo con `DOMINIOS_EXTRA`).
 - **Mira el límite diario de envíos de tu plan de Resend** si esperas que se apunte mucha gente: el lunes sale un correo por persona.
-- **Abre el panel de costes** (`/admin`, con la clave de `NUBERU_ADMIN`) tras unas altas de prueba: verás lo que ha costado cada día y cada boletín.
+- **Entra en el panel de gasto** (botón «Administrador» del pie, con tu usuario y contraseña) tras unas altas de prueba: verás lo que ha costado cada día y cada boletín.
 - **Ten preparado el plan B**: `dist/index.html` en el portátil funciona sin conexión.
 - **Forzar el tema** para el proyector: añade `?dia` o `?noche` a la dirección. Si el texto se ve pequeño, amplía con Ctrl + (la página se reajusta sola).
 
@@ -100,7 +101,7 @@ server/
   app.mjs               API (alta, preferencias, baja, boletines), trabajos en segundo plano, límites y panel de costes
   semanal.mjs           envío de los lunes: preparación de madrugada en lote y salida a las 8:00
   almacen.mjs           datos en un archivo JSON con escritura atómica, y el gasto de cada día
-  costes.mjs, admin.mjs informe del gasto real y página del panel (/admin)
+  costes.mjs, admin.mjs informe del gasto real y página del panel (/admin), con usuario y contraseña
   enlaces.mjs           enlaces de cada correo
   validacion.mjs        validación de lo que llega de la interfaz
   boletin/catalogo.mjs  fuentes fiables por especialidad y por tema
@@ -123,7 +124,7 @@ tests/                  pruebas unitarias (node:test) y de extremo a extremo (Pl
 - **Todo enlazado.** El enlace a la fuente lo pone el código, nunca la IA. La IA solo puede elegir entre los candidatos que le da el código, y el código valida la elección (ids, cupos y regla del 50 %) y rellena los huecos.
 - **Solo lo que dice la fuente.** El resumen se basa únicamente en el texto de la fuente. El texto se trata como material, no como instrucciones. Nuberu informa, no prescribe.
 - **Lo caro, una vez.** Cada resumen se genera una vez por artículo y nivel, aunque salga en muchos boletines; la lista corta, una vez por grupo y semana; la elección, una vez por perfil y semana (vale para los tres niveles).
-- **Gasto a la vista.** Cada llamada a la IA anota lo que cuesta y cada boletín guarda el suyo; el panel `/admin` lo suma por día, tarea y gama.
+- **Gasto a la vista, solo para quien administra.** Cada llamada a la IA anota lo que cuesta y cada boletín guarda el suyo; el panel de gasto (botón «Administrador», con usuario y contraseña, sesión con caducidad y límite de intentos) lo suma por día, tarea y gama. La API pública no enseña el coste.
 - **Datos mínimos.** A la IA solo le llegan la especialidad, los temas, el nivel y los textos de las fuentes; nunca el correo de nadie. El correo solo lo conocen el servidor y el proveedor de envío.
 - **Doble opt-in.** Sin confirmar la dirección no sale ningún boletín por correo: quien escriba un correo ajeno solo consigue que a esa persona le llegue un «Confirma tu correo».
 - **La estrella, solo para ti.** Se anota la semana en que se abre el boletín (al cargar sus imágenes o al verlo en la web) para dar la estrella; nunca se usa para evaluar a nadie.
@@ -188,7 +189,7 @@ Si una gama rechaza la petición o responde mal, la tarea pasa a la siguiente (s
 - **Caché de prompts.** Las instrucciones y el bloque de candidatos de cada especialidad se leen de la caché (a un 10 % del precio) cuando se repiten.
 - **Lote.** El lunes de madrugada todo va por la Message Batches API, a mitad de precio. Lo que no esté a las 7:45 se pide en directo, así que el boletín sale a las 8:00 igualmente.
 
-Con los prompts reales y precios de noviembre de 2026, un boletín cuesta del orden de **0,04–0,06 €** (2–3 € por persona y año), frente a 0,30–0,50 € si todo lo hiciera el modelo más potente sin compartir nada. Es una estimación; el gasto real se ve en `/admin`. Los límites por persona y por día acotan el gasto de la demo.
+Con los prompts reales y precios de noviembre de 2026, un boletín cuesta del orden de **0,04–0,06 €** (2–3 € por persona y año), frente a 0,30–0,50 € si todo lo hiciera el modelo más potente sin compartir nada. Es una estimación; el gasto real se ve en el panel de gasto. Los límites por persona y por día acotan el gasto de la demo.
 
 ## Estado
 

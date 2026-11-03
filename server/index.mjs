@@ -54,12 +54,12 @@ if (semanalActivo && config.urlPublica) {
   });
   pararSemanal = semanal.iniciar();
 } else if (semanalActivo) console.warn('Aviso: sin NUBERU_URL no hay envío automático de los lunes (los enlaces del correo no tendrían dirección).');
-if (config.adminCorta) console.warn('Aviso: NUBERU_ADMIN tiene menos de 12 caracteres; el panel de costes queda desactivado.');
+if (config.adminCorta) console.warn('Aviso: NUBERU_ADMIN_CONTRASENA tiene menos de 8 caracteres; el panel de gasto queda desactivado.');
 
 const servidor = http.createServer(app).listen(config.puerto, config.host, () => {
   console.log(`Nuberu en http://${config.host}:${config.puerto}${pruebas ? ' · MODO PRUEBAS' : ''}`);
   console.log(`  IA: ${ia?.modelos ? `sí (ligero ${ia.modelos.ligero} · intermedio ${ia.modelos.intermedio} · potente ${ia.modelos.potente})` : ia ? 'simulada' : 'no (plan B: textos de las fuentes sin resumir)'} · correo: ${config.resendKey && !pruebas ? `Resend (${config.remitente})` : `buzón local en ${path.join(config.dataDir, 'correos')}`}`);
   console.log(`  enlaces: ${config.urlPublica || 'según la dirección de cada petición (defina NUBERU_URL en producción)'} · datos: ${config.dataDir}`);
-  console.log(`  envío de los lunes: ${semanalActivo && config.urlPublica ? `sí (preparación a las ${config.semanal.horaPreparar}:00, envío a las ${config.semanal.horaEnvio}:00, hora de Madrid)` : 'no'} · panel de costes: ${config.admin ? '/admin' : 'no (defina NUBERU_ADMIN)'}`);
+  console.log(`  envío de los lunes: ${semanalActivo && config.urlPublica ? `sí (preparación a las ${config.semanal.horaPreparar}:00, envío a las ${config.semanal.horaEnvio}:00, hora de Madrid)` : 'no'} · panel de gasto: ${config.admin ? `/admin (usuario ${config.admin.usuario})` : 'no (defina NUBERU_ADMIN_CONTRASENA)'}`);
 });
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { pararSemanal(); servidor.close(); await almacen.guardarYa(); process.exit(0); });

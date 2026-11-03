@@ -35,8 +35,8 @@ const publica = s => ({ email: s.email, prof: s.prof, especialidad: s.especialid
 const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...resto } = b; return resto; };
 const huella = s => createHash('sha256').update(String(s)).digest();
 
-export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, enviarAcceso, enviarConfirmacion, pagina, png, registro = console }) {
-  const trabajos = new Map(), ventanas = new Map(), cola = [];
+export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, enviarAcceso, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
+  const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map();
   let activos = 0;
 
   // ventana deslizante en memoria: true si cabe una más
@@ -45,7 +45,10 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
     if (l.length >= max) { ventanas.set(clave, l); return false; }
     l.push(ahora); ventanas.set(clave, l); return true;
   }
-  setInterval(() => { const ahora = Date.now(); for (const [k, l] of ventanas) if (!l.some(t => ahora - t < HORA)) ventanas.delete(k); }, 10 * 60e3).unref();
+  setInterval(() => {
+    const t = Date.now(); for (const [k, l] of ventanas) if (!l.some(x => t - x < HORA)) ventanas.delete(k);
+    for (const [k, caduca] of sesiones) if (caduca <= ahora()) sesiones.delete(k);
+  }, 10 * 60e3).unref();
 
   // detrás del proxy (Railway), la última entrada de X-Forwarded-For es la que añade el proxy: las anteriores las pone el cliente
   const ipDe = req => String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean).pop() || req.socket.remoteAddress || '?';
@@ -124,13 +127,27 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
       return res.end(GIF);
     }
     if (m === 'GET' && ruta === '/correo/nuberu.png' && png) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(png); }
-    if (m === 'GET' && ruta === '/api/estado') return responder(res, 200, { ok: true, ia: !!ia, correo: !!config.resendKey, dominios: config.dominios });
-    if (m === 'GET' && (ruta === '/admin' || ruta === '/api/admin/costes')) {
+    if (m === 'GET' && ruta === '/api/estado') return responder(res, 200, { ok: true, ia: !!ia, correo: !!config.resendKey, dominios: config.dominios, admin: !!config.admin });
+    if (ruta === '/admin' || ruta.startsWith('/api/admin/')) {
+      // panel de gasto, solo para quien administra: usuario y contraseña (variables de entorno) → sesión con caducidad
       if (!config.admin) throw new ErrorHttp(404, 'No encontrado.');
-      if (ruta === '/admin') return responder(res, 200, paginaAdmin(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-robots-tag': 'noindex' });
-      if (!cabe(`admin:${ipDe(req)}`, 30)) throw new ErrorHttp(429, 'Demasiados intentos. Pruebe más tarde.');
-      if (!timingSafeEqual(huella(req.headers['x-nuberu-admin'] || ''), huella(config.admin))) throw new ErrorHttp(401, 'Clave incorrecta.');
-      return responder(res, 200, informeCostes(almacen.gastos(), { cambio: config.cambioEUR }));
+      if (m === 'GET' && ruta === '/admin') return responder(res, 200, paginaAdmin(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-robots-tag': 'noindex' });
+      if (m === 'POST' && ruta === '/api/admin/sesion') {
+        const c = await leerCuerpo(req);
+        if (!cabe(`admin:${ipDe(req)}`, 10)) throw new ErrorHttp(429, 'Demasiados intentos. Pruebe dentro de una hora.');
+        const usuario = timingSafeEqual(huella(c.usuario ?? ''), huella(config.admin.usuario)), clave = timingSafeEqual(huella(c.contrasena ?? ''), huella(config.admin.contrasena));
+        if (!(usuario && clave)) throw new ErrorHttp(401, 'Usuario o contraseña incorrectos.');
+        const token = randomBytes(32).toString('base64url'), caduca = ahora() + config.admin.horas * HORA;
+        sesiones.set(token, caduca);
+        return responder(res, 200, { token, caduca: new Date(caduca).toISOString() });
+      }
+      const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      if (m === 'POST' && ruta === '/api/admin/salir') { await leerCuerpo(req, { json: false }); sesiones.delete(token); return responder(res, 200, { ok: true }); }
+      if (m === 'GET' && ruta === '/api/admin/costes') {
+        if (!(sesiones.get(token) > ahora())) { sesiones.delete(token); throw new ErrorHttp(401, 'Sesión caducada o no válida. Vuelve a entrar.'); }
+        return responder(res, 200, informeCostes(almacen.gastos(), { cambio: config.cambioEUR }));
+      }
+      throw new ErrorHttp(404, 'No encontrado.');
     }
 
     if (m === 'POST' && ruta === '/api/suscripciones') {
