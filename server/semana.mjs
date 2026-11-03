@@ -6,3 +6,6 @@ export function semanaISO(fecha = new Date(), zona = 'Europe/Madrid') {
   const semana = Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
   return `${t.getUTCFullYear()}-W${String(semana).padStart(2, '0')}`;
 }
+
+/** Fecha AAAA-MM-DD en hora de Madrid: el día del contador de gasto. */
+export const diaLocal = (fecha = new Date(), zona = 'Europe/Madrid') => new Intl.DateTimeFormat('en-CA', { timeZone: zona, year: 'numeric', month: '2-digit', day: '2-digit' }).format(fecha);

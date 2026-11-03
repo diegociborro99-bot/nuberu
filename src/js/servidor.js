@@ -51,6 +51,7 @@ async function conectar() {
   try {
     const e = await api('GET', '/api/estado');
     Object.assign(ONLINE, { activo: true, ia: !!e.ia, correo: !!e.correo });
+    $('#adminLink').hidden = !e.admin;   // botón del panel de gasto: solo si el servidor lo tiene configurado
     if (Array.isArray(e.dominios) && e.dominios.length) DOMAINS.splice(0, DOMAINS.length, ...e.dominios);
   } catch (e) { return null; }
   const qs = new URLSearchParams(location.search), t = qs.get('t') || leerToken(), enlace = { accion: qs.get('accion'), b: qs.get('b') };

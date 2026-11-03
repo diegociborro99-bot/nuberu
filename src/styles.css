@@ -458,6 +458,9 @@ h2{font:700 clamp(21px,1.9vw + 10px,30px)/1.15 'Poppins',sans-serif;color:var(--
 #toast button{flex:0 0 auto}
 #toast button{border:0;border-radius:999px;background:rgba(127,127,127,.22);color:inherit;font:700 12.5px 'Inter';min-height:32px;padding:0 12px}
 #foot b{font-weight:600;color:var(--ink)}
+#foot .admin{pointer-events:auto;margin-left:6px;padding:6px 4px;color:var(--muted);text-decoration:underline;text-underline-offset:2px;border-radius:6px}
+#foot .admin::before{content:'·';display:inline-block;margin-right:8px;text-decoration:none}
+#foot .admin:hover,#foot .admin:focus-visible{color:var(--blue-t)}
 #foot{position:absolute;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;font:500 11.5px 'Inter';color:var(--muted);z-index:1;pointer-events:none;transition:opacity .4s}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}
 .fxp{position:absolute;left:0;top:0;will-change:transform,opacity}

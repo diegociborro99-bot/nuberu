@@ -1,11 +1,13 @@
-// Almacén de la demo: un fichero JSON (suscripciones, boletines, resúmenes y contadores) que se escribe
+// Almacén de la demo: un fichero JSON (suscripciones, boletines, resultados de la IA, contadores y gasto) que se escribe
 // de forma atómica (fichero temporal + rename). En Railway, DATA_DIR debe apuntar a un volumen.
 import { readFileSync, renameSync, existsSync } from 'node:fs';
 import { mkdir, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
+import { diaLocal } from './semana.mjs';
 
-const MAX_BOLETINES = 1000, MAX_RESUMENES = 5000;
-const vacio = () => ({ version: 1, suscripciones: {}, boletines: {}, resumenes: {}, contadores: { dia: '', boletines: 0 } });
+const MAX_BOLETINES = 1000, MAX_RESUMENES = 5000, MAX_DIAS_GASTO = 800;
+const vacio = () => ({ version: 1, suscripciones: {}, boletines: {}, resumenes: {}, contadores: { dia: '', boletines: 0 }, gastos: {} });
+const diaVacio = () => ({ usd: 0, llamadas: 0, enLote: 0, boletines: 0, porTarea: {}, porGama: {} });
 
 function cargar(ruta) {
   if (!existsSync(ruta)) return vacio();
@@ -36,7 +38,10 @@ export function crearAlmacen(ruta) {
   // como mucho una escritura cada 200 ms, y siempre en los 200 ms siguientes a un cambio (aunque no paren de llegar)
   const guardar = () => { temporizador ||= setTimeout(() => { temporizador = null; guardarYa(); }, 200); };
 
+  const gastoDe = (dia = diaLocal()) => { if (!datos.gastos[dia]) { datos.gastos[dia] = diaVacio(); recortar(datos.gastos, MAX_DIAS_GASTO); } return datos.gastos[dia]; };
+
   return {
+    suscripciones: () => Object.values(datos.suscripciones),
     porToken: t => porToken.get(t) || null,
     porEmail: e => porEmail.get(e) || null,
     crearSuscripcion(s) { datos.suscripciones[s.id] = s; indexar(s); guardar(); return s; },
@@ -45,12 +50,30 @@ export function crearAlmacen(ruta) {
       datos.boletines[b.id] = { ...b, suscripcionId }; recortar(datos.boletines, MAX_BOLETINES);
       const s = Object.values(datos.suscripciones).find(x => x.id === suscripcionId);
       if (s) s.ultimoBoletin = b.id;
+      gastoDe().boletines++;
       guardar();
     },
     boletin: id => datos.boletines[id] || null,
     /** Anota que se abrió el boletín esa semana (la estrella). Devuelve las estrellas: semanas distintas con apertura. */
     registrarApertura(s, semana) { s.semanas ||= []; if (!s.semanas.includes(semana)) { s.semanas.push(semana); guardar(); } return s.semanas.length; },
-    marcarEnviado(id) { if (datos.boletines[id]) { datos.boletines[id].enviado = true; guardar(); } },
+    /** Boletín enviado por correo; con la semana, esa persona ya tiene el de esa semana (el envío de los lunes la salta). */
+    marcarEnviado(id, semana) {
+      const b = datos.boletines[id];
+      if (!b) return;
+      b.enviado = true;
+      const s = semana && datos.suscripciones[b.suscripcionId];
+      if (s) s.ultimaSemana = semana;
+      guardar();
+    },
+    /** Gasto de una llamada a la IA (dólares), sumado al día de Madrid. */
+    registrarGasto({ tarea, gama, usd, lote = false }) {
+      const d = gastoDe();
+      d.usd += usd; d.llamadas++; if (lote) d.enLote += usd;
+      d.porTarea[tarea] = (d.porTarea[tarea] || 0) + usd;
+      d.porGama[gama] = (d.porGama[gama] || 0) + usd;
+      guardar();
+    },
+    gastos: () => datos.gastos,
     resumenes: {
       get: k => datos.resumenes[k] || null,
       set: (k, v) => { datos.resumenes[k] = v; recortar(datos.resumenes, MAX_RESUMENES); guardar(); },
