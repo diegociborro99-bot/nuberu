@@ -6,6 +6,7 @@ import { semanaISO } from './semana.mjs';
 import { enlaces } from './enlaces.mjs';
 import { informeCostes } from './costes.mjs';
 import { paginaAdmin } from './admin.mjs';
+import { calendario } from './boletin/fechas.mjs';
 
 const MAX_CUERPO = 16 * 1024, HORA = 3600e3, CODIGO_MIN = 15, CODIGO_INTENTOS = 5;
 const SEGURIDAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
@@ -36,7 +37,7 @@ const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...
 // usuario y contraseña del panel: misma forma Unicode (una «ñ» puede llegar como un carácter o como n + tilde) y sin espacios sobrantes
 const huella = s => createHash('sha256').update(String(s).normalize('NFC').trim()).digest();
 
-export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
+export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
   const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map(), codigos = new Map();
   let activos = 0;
 
@@ -145,6 +146,14 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
       if (s && b && b.suscripcionId === s.id) almacen.registrarApertura(s, semanaISO());
       res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/gif', 'cache-control': 'no-store, private' });
       return res.end(GIF);
+    }
+    const ics = m === 'GET' && ruta.match(/^\/api\/fechas\/([a-f0-9]{12})\.ics$/);
+    if (ics) {
+      // «Añadir al calendario»: la fecha (pública) como evento de día completo
+      const f = agenda?.buscar(ics[1]);
+      if (!f) throw new ErrorHttp(404, 'Fecha no encontrada.');
+      res.writeHead(200, { ...SEGURIDAD, 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': `attachment; filename="nuberu-${f.id}.ics"`, 'cache-control': 'no-store' });
+      return res.end(calendario(f, { ahora: new Date(ahora()) }));
     }
     if (m === 'GET' && ruta === '/correo/nuberu.png' && png) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(png); }
     if (m === 'GET' && ruta === '/api/estado') return responder(res, 200, { ok: true, ia: !!ia, correo: !!config.resendKey, dominios: config.dominios, admin: !!config.admin });

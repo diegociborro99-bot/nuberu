@@ -6,7 +6,7 @@ import path from 'node:path';
 import { diaLocal } from './semana.mjs';
 
 const MAX_BOLETINES = 1000, MAX_RESUMENES = 5000, MAX_DIAS_GASTO = 800;
-const vacio = () => ({ version: 1, suscripciones: {}, boletines: {}, resumenes: {}, contadores: { dia: '', boletines: 0 }, gastos: {} });
+const vacio = () => ({ version: 1, suscripciones: {}, boletines: {}, resumenes: {}, contadores: { dia: '', boletines: 0 }, gastos: {}, fechas: {} });
 const diaVacio = () => ({ usd: 0, llamadas: 0, enLote: 0, boletines: 0, porTarea: {}, porGama: {} });
 
 function cargar(ruta) {
@@ -74,6 +74,12 @@ export function crearAlmacen(ruta) {
       guardar();
     },
     gastos: () => datos.gastos,
+    /** Fechas para ti, por grupo (especialidad o tema): { actualizado, fechas, error? }. */
+    fechas: {
+      get: g => datos.fechas[g] || null,
+      set: (g, v) => { datos.fechas[g] = v; guardar(); },
+      todas: () => datos.fechas,
+    },
     resumenes: {
       get: k => datos.resumenes[k] || null,
       set: (k, v) => { datos.resumenes[k] = v; recortar(datos.resumenes, MAX_RESUMENES); guardar(); },

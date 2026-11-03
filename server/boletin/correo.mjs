@@ -3,6 +3,7 @@
 // Sin clave de Resend, el correo se guarda en un buzón local (DATA_DIR/correos) para revisarlo.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { rotuloFecha, TIPO_ROTULO } from './fechas.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const urlSegura = u => (/^https?:\/\/[^\s"'<>]+$/i.test(u || '') ? u : null);
@@ -48,6 +49,22 @@ ${u ? `<div style="margin-top:8px">${a(u, 'Leer la fuente →', `color:#0B63C9;f
 ${a(enlaces.pregunta, 'Responder', `display:inline-block;padding:9px 16px;border-radius:10px;background:${C.naranja};color:#ffffff;font:600 13px ${TITULO};text-decoration:none`)}
 </td></tr></table></td></tr>` : '';
 
+  // fechas para ti: las de las próximas semanas, según especialidad y temas, con su fuente y «Añadir al calendario»
+  const anio = Number(String(b.creado || '').slice(0, 4)) || new Date().getFullYear();
+  const listaFechas = (b.fechas || []).filter(f => urlSegura(f.url));
+  const filaFecha = f => `<tr><td style="padding:10px 0;border-top:1px solid ${C.linea}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td width="74" valign="top" style="padding-right:10px"><div style="padding:7px 4px;border-radius:10px;background:${C.fondo};color:${C.cabecera};font:700 13px/1.25 ${TITULO};text-align:center">${esc(rotuloFecha(f, anio))}</div></td>
+<td valign="top"><div style="color:${C.gris};font:600 11px ${FUENTE};text-transform:uppercase;letter-spacing:.04em">${esc(TIPO_ROTULO[f.tipo] || 'Fecha')}${f.lugar ? ` · ${esc(f.lugar)}` : ''}</div>
+<div style="margin:2px 0 3px;color:${C.cabecera};font:700 14px/1.35 ${TITULO}">${a(f.url, esc(f.titulo), `color:${C.cabecera};text-decoration:none`)}</div>
+${f.porQue ? `<div style="color:${C.tinta};font:13px/1.45 ${FUENTE}">${esc(f.porQue)}</div>` : ''}
+<div style="margin-top:5px;font:600 12px ${FUENTE}">${a(f.url, 'Ver la fuente', 'color:#0B63C9;text-decoration:none')} &nbsp;·&nbsp; ${a(`${enlaces.base}/api/fechas/${f.id}.ics`, 'Añadir al calendario', 'color:#0B63C9;text-decoration:none')}</div>
+</td></tr></table></td></tr>`;
+  const seccionFechas = listaFechas.length ? `<tr><td style="padding:4px 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid ${C.linea};border-radius:14px"><tr><td style="padding:14px 16px 4px">
+<div style="color:${C.cabecera};font:700 15px ${TITULO}">📅 Fechas que vienen</div>
+<div style="margin:3px 0 4px;color:${C.gris};font:12px/1.45 ${FUENTE}">Según tu especialidad y tus temas, comprobadas en su fuente.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${listaFechas.map(filaFecha).join('')}</table>
+</td></tr></table></td></tr>` : '';
+
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(asunto)}</title></head>
 <body style="margin:0;padding:0;background:${C.fondo}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(b.items[0]?.titular || '')}</div>
@@ -61,6 +78,7 @@ ${a(enlaces.pregunta, 'Responder', `display:inline-block;padding:9px 16px;border
 ${b.items.length && b.items.every(i => i.sinIA) ? `<tr><td style="padding:0 0 12px;color:${C.gris};font:13px/1.5 ${FUENTE}">Esta semana la IA no ha podido resumir: te dejo los textos de las fuentes sin resumir, cada uno con su enlace.</td></tr>` : ''}
 ${noticias}
 ${pregunta}
+${seccionFechas}
 <tr><td style="padding:4px 0 6px;color:${C.gris};font:12px ${FUENTE};text-align:center">Elige cómo quieres el próximo boletín:</td></tr>
 <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 ${boton(enlaces.masComplejo, '↑ Más complejo', C.boton)}${boton(enlaces.masSencillo, '↓ Más sencillo', C.boton)}${boton(enlaces.anadirTema, '+ Añadir tema', C.naranja)}
@@ -74,6 +92,7 @@ Recibes este correo porque te diste de alta con ${esc(sus.email)}.<br>Proyecto N
   const texto = [`NUBERU SEMANAL · Semana ${semana} · ${dia}${estrellas ? ` · ★ ${estrellas}` : ''}`, '', `${saludo} Esta semana te traigo ${novedades}${reparto}. Nivel: ${NIVELES[b.nivel]}.`, '',
     ...b.items.map(i => `• [${i.etiqueta} · ${i.tipo} · ${i.fuente}] ${i.titular}\n  ${i.resumen}${urlSegura(i.url) ? `\n  Fuente: ${i.url}` : ''}\n`),
     ...(b.pregunta ? [`⚡ Pregunta relámpago: ${b.pregunta.enunciado}`, `  Responder: ${enlaces.pregunta}`, ''] : []),
+    ...(listaFechas.length ? ['📅 Fechas que vienen (según tu especialidad y tus temas)', ...listaFechas.map(f => `• ${rotuloFecha(f, anio)} · ${TIPO_ROTULO[f.tipo] || 'Fecha'}: ${f.titulo}${f.lugar ? ` (${f.lugar})` : ''}\n  ${f.url}\n  Añadir al calendario: ${enlaces.base}/api/fechas/${f.id}.ics`), ''] : []),
     `Más complejo: ${enlaces.masComplejo}`, `Más sencillo: ${enlaces.masSencillo}`, `Añadir tema: ${enlaces.anadirTema}`, '',
     'Resúmenes generados con inteligencia artificial a partir de las fuentes enlazadas. Nuberu informa, no prescribe.',
     `Preferencias: ${enlaces.preferencias}`, `Darte de baja: ${enlaces.baja}`].join('\n');

@@ -59,6 +59,20 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     expect(await page.locator('#screen .news b').first().textContent()).not.toBe(primero);
   });
 
+  await test.step('fechas para ti: botón en el boletín, hoja con la lista y «Añadir al calendario»', async () => {
+    await expect(page.locator('#screen .ml-cal')).toHaveAttribute('aria-label', /^Fechas para ti: \d+$/);
+    await page.click('#screen .ml-cal'); await esperar(500);
+    await expect(page.locator('#nota')).toHaveClass(/on/);
+    expect(await page.locator('#nota .fechas li').count()).toBeGreaterThanOrEqual(2);
+    await expect(page.locator('#nota .fechas li').first()).toContainText('Jornada de prueba');
+    expect(await page.evaluate(() => { const r = document.querySelector('#notaSheet').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), 'la hoja cabe').toBe(true);
+    const ics = await page.locator('#nota .fechas a[href$=".ics"]').first().getAttribute('href');
+    const r = await request.get(ics);
+    expect(r.headers()['content-type']).toMatch(/text\/calendar/);
+    expect(await r.text()).toMatch(/BEGIN:VEVENT[\s\S]*SUMMARY:Jornada de prueba/);
+    await page.keyboard.press('Escape'); await esperar(400);
+  });
+
   await test.step('lectura de una noticia y pregunta relámpago', async () => {
     await page.click('#screen .news >> nth=0'); await esperar(500);
     await expect(page.locator('#nota')).toHaveClass(/on/);
@@ -112,6 +126,8 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#t-done')).toHaveText('Suscripción confirmada');
     await llega('Nuberu ·');
     txt = ultimoCorreo(correo);
+    expect(txt, 'el boletín por correo trae las fechas').toContain('Fechas que vienen');
+    expect(txt).toMatch(/Añadir al calendario: \S+\/api\/fechas\/[a-f0-9]{12}\.ics/);
   });
   const token = new URL(enlace(txt, 'Más complejo')).searchParams.get('t');
   const suscripcion = async () => (await (await request.get(`/api/suscripcion?t=${token}`)).json()).suscripcion;
