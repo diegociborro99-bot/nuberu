@@ -1,8 +1,11 @@
 // Servidor HTTP de Nuberu (sin framework): sirve la página y la API de suscripción, genera los boletines
 // en segundo plano (con una cola para no saturar PubMed ni la IA) y aplica los límites de la demo pública.
-import { randomUUID, randomBytes } from 'node:crypto';
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { validarAlta, validarCambios, ErrorHttp } from './validacion.mjs';
 import { semanaISO } from './semana.mjs';
+import { enlaces } from './enlaces.mjs';
+import { informeCostes } from './costes.mjs';
+import { paginaAdmin } from './admin.mjs';
 
 const MAX_CUERPO = 16 * 1024, HORA = 3600e3;
 const SEGURIDAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
@@ -28,7 +31,9 @@ async function leerCuerpo(req, { json = true } = {}) {
 const confirmada = s => s.confirmada !== false;
 const publica = s => ({ email: s.email, prof: s.prof, especialidad: s.especialidad, temas: s.temas, nivel: s.nivel, activa: s.activa, confirmada: confirmada(s),
   motivo: s.motivo || null, estrellas: (s.semanas || []).length });
-const sinInterno = b => { if (!b) return null; const { suscripcionId, ...resto } = b; return resto; };
+// lo interno del boletín (de quién es y cuánto costó) no sale de la API
+const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...resto } = b; return resto; };
+const huella = s => createHash('sha256').update(String(s)).digest();
 
 export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, enviarAcceso, enviarConfirmacion, pagina, png, registro = console }) {
   const trabajos = new Map(), ventanas = new Map(), cola = [];
@@ -48,12 +53,6 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
     if (config.urlPublica) return config.urlPublica;
     const host = String(req.headers.host || '');
     return HOST_LOCAL.test(host) ? `${String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim()}://${host}` : null;
-  };
-  const enlaces = (base, t, boletinId) => {
-    const web = `${base}/?t=${t}`;
-    return { base, web, masComplejo: `${web}&accion=mas-complejo`, masSencillo: `${web}&accion=mas-sencillo`, anadirTema: `${web}&accion=anadir-tema`,
-      preferencias: `${web}&accion=preferencias`, baja: `${web}&accion=baja`, pregunta: `${web}&accion=pregunta&b=${boletinId}`, bajaUnClic: `${base}/api/baja-un-clic?t=${t}`,
-      confirmar: `${web}&accion=confirmar`, apertura: `${base}/e/${t}/${boletinId}.gif` };
   };
   // el token llega en la cabecera X-Nuberu-Token (la web), en el cuerpo o, desde los enlaces del correo, en la dirección
   const tokenDe = (req, url, cuerpo) => req.headers['x-nuberu-token'] || cuerpo?.t || url.searchParams.get('t');
@@ -90,7 +89,7 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
   async function enviarYMarcar(b, s, base) {
     try {
       const r = await enviarBoletin(b, s, enlaces(base, s.token, b.id));
-      if (r.ok) almacen.marcarEnviado(b.id);
+      if (r.ok) almacen.marcarEnviado(b.id, semanaISO());
       return r;
     } catch (e) { registro.error(`Envío fallido: ${e.message}`); return { ok: false, error: 'No se ha podido enviar el correo.' }; }
   }
@@ -126,6 +125,13 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
     }
     if (m === 'GET' && ruta === '/correo/nuberu.png' && png) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(png); }
     if (m === 'GET' && ruta === '/api/estado') return responder(res, 200, { ok: true, ia: !!ia, correo: !!config.resendKey, dominios: config.dominios });
+    if (m === 'GET' && (ruta === '/admin' || ruta === '/api/admin/costes')) {
+      if (!config.admin) throw new ErrorHttp(404, 'No encontrado.');
+      if (ruta === '/admin') return responder(res, 200, paginaAdmin(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'", 'x-robots-tag': 'noindex' });
+      if (!cabe(`admin:${ipDe(req)}`, 30)) throw new ErrorHttp(429, 'Demasiados intentos. Pruebe más tarde.');
+      if (!timingSafeEqual(huella(req.headers['x-nuberu-admin'] || ''), huella(config.admin))) throw new ErrorHttp(401, 'Clave incorrecta.');
+      return responder(res, 200, informeCostes(almacen.gastos(), { cambio: config.cambioEUR }));
+    }
 
     if (m === 'POST' && ruta === '/api/suscripciones') {
       const c = await leerCuerpo(req);
