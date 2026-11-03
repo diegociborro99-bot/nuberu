@@ -101,6 +101,14 @@ test('panel: demasiados intentos de entrar desde la misma conexión, 429 (aunque
   m.cerrar();
 });
 
+test('panel: una contraseña con «ñ» vale escrita desde cualquier teclado (forma Unicode) y con espacios sobrantes', async () => {
+  const m = await montar({ NUBERU_ADMIN_USUARIO: 'admin', NUBERU_ADMIN_CONTRASENA: 'Prueba2027ñ-'.normalize('NFC') });
+  assert.equal((await entrar(m, 'admin', 'Prueba2027ñ-'.normalize('NFD'))).status, 200);
+  assert.equal((await entrar(m, ' admin', 'Prueba2027ñ- ')).status, 200);
+  assert.equal((await entrar(m, 'admin', 'Prueba2027n-')).status, 401, 'sin la tilde no vale');
+  m.cerrar();
+});
+
 test('una contraseña de administración de menos de 8 caracteres no abre el panel', async () => {
   const m = await montar({ NUBERU_ADMIN_CONTRASENA: 'corta' });
   assert.equal((await entrar(m, 'admin', 'corta')).status, 404);

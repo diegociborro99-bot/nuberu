@@ -33,7 +33,8 @@ const publica = s => ({ email: s.email, prof: s.prof, especialidad: s.especialid
   motivo: s.motivo || null, estrellas: (s.semanas || []).length });
 // lo interno del boletín (de quién es y cuánto costó) no sale de la API
 const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...resto } = b; return resto; };
-const huella = s => createHash('sha256').update(String(s)).digest();
+// usuario y contraseña del panel: misma forma Unicode (una «ñ» puede llegar como un carácter o como n + tilde) y sin espacios sobrantes
+const huella = s => createHash('sha256').update(String(s).normalize('NFC').trim()).digest();
 
 export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, enviarAcceso, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
   const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map();
