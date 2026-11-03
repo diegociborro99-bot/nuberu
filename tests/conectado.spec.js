@@ -21,7 +21,11 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
   page.on('console', m => m.type() === 'error' && !(m.location().url || '').endsWith('/api/acceso/verificar') && errores.push(m.text()));
   page.on('pageerror', e => errores.push(String(e)));
   const esperar = ms => page.waitForTimeout(ms);
-  const sinProblemas = async paso => expect.soft(await revisar(page, paso), `maquetación: ${paso}`).toEqual([]);
+  // se mide con la pantalla ya quieta: durante la animación de entrada todo se ve un poco más pequeño
+  const sinProblemas = async paso => {
+    await page.waitForFunction(() => { const p = document.querySelector('.panel.active'); return !!p && p.getAnimations().every(a => a.playState !== 'running'); }, null, { timeout: 5000 });
+    expect.soft(await revisar(page, paso), `maquetación: ${paso}`).toEqual([]);
+  };
 
   await page.goto('/?dia'); await esperar(1500);
   await page.fill('#email', correo); await page.click('#consentWrap .box');
