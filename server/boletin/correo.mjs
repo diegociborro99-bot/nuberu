@@ -29,6 +29,9 @@ export function componerCorreo(b, sus, enlaces, { hospital = '' } = {}) {
   const reparto = nEsp === n ? ` de ${esp}` : `: ${nEsp} de ${esp} y ${n - nEsp} de tus temas`;
   const asunto = `Nuberu · ${novedades} de ${esp}${nEsp < n ? ' y tus temas' : ''}`;
   const bajadas = b.items.filter(i => i.bajado && !i.sinIA).length;
+  // iconos propios en PNG (los gestores de correo no muestran SVG), servidos por el propio Nuberu
+  const ico = (nombre, tam) => urlSegura(enlaces.base) ? `<img src="${esc(enlaces.base)}/correo/iconos/${nombre}.png" width="${tam}" height="${tam}" alt="" style="display:inline-block;vertical-align:-3px;border:0">` : '';
+  const conIco = (nombre, tam, texto) => { const i = ico(nombre, tam); return i ? `${i}&nbsp;${texto}` : texto; };
   const a = (href, texto, estilo) => `<a href="${esc(href)}" style="${estilo}" target="_blank">${texto}</a>`;
   const boton = (href, texto, fondo) => `<td style="padding:3px"><a href="${esc(href)}" target="_blank" style="display:block;padding:11px 8px;border-radius:12px;background:${fondo};color:#ffffff;font:600 13px ${TITULO};text-align:center;text-decoration:none">${texto}</a></td>`;
   const etiqueta = (texto, tema) => `<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:${tema ? C.crema : C.fondo};border:1px solid ${tema ? C.cremaBorde : '#C9DCF6'};color:${tema ? C.cremaTexto : '#0B63C9'};font:600 11px ${FUENTE}">${esc(texto)}</span>`;
@@ -42,14 +45,14 @@ export function componerCorreo(b, sus, enlaces, { hospital = '' } = {}) {
 <div style="color:${C.tinta};font:14px/1.55 ${FUENTE}">${esc(i.resumen)}</div>
 ${i.sinIA ? `<div style="margin-top:6px;color:${C.gris};font:italic 12px ${FUENTE}">Texto original de la fuente, sin resumir.</div>` : ''}
 ${i.bajado && !i.sinIA ? `<div style="margin-top:6px;color:${C.gris};font:italic 12px ${FUENTE}">Esta, a nivel ${NIVELES[i.nivel]}: la fuente no da para más.</div>` : ''}
-${i.textoCompleto ? `<div style="margin-top:6px;color:${C.gris};font:italic 12px ${FUENTE}">Resumida con el artículo completo en acceso abierto.</div>` : ''}
-${u ? `<div style="margin-top:8px">${a(u, 'Leer la fuente →', `color:#0B63C9;font:600 13px ${FUENTE};text-decoration:none`)}</div>` : ''}
-${typeof enlaces.voto === 'function' ? `<div style="margin-top:9px;padding-top:8px;border-top:1px solid ${C.linea};color:${C.gris};font:12.5px ${FUENTE}">¿Te ha servido? &nbsp;${voto(k, 1, '👍 Sí')} &nbsp;·&nbsp; ${voto(k, -1, '👎 No')}</div>` : ''}
+${i.textoCompleto && !i.sinIA ? `<div style="margin-top:6px;color:${C.gris};font:italic 12px ${FUENTE}">Resumida con el artículo completo en acceso abierto.</div>` : ''}
+${u ? `<div style="margin-top:8px">${a(u, `Leer la fuente${ico('flecha-derecha-azul', 13) ? `&nbsp;${ico('flecha-derecha-azul', 13)}` : ''}`, `color:#0B63C9;font:600 13px ${FUENTE};text-decoration:none`)}</div>` : ''}
+${typeof enlaces.voto === 'function' ? `<div style="margin-top:9px;padding-top:8px;border-top:1px solid ${C.linea};color:${C.gris};font:12.5px ${FUENTE}">¿Te ha servido? &nbsp;${voto(k, 1, conIco('pulgar-arriba', 15, 'Sí'))} &nbsp;·&nbsp; ${voto(k, -1, conIco('pulgar-abajo', 15, 'No'))}</div>` : ''}
 </td></tr></table></td></tr>`;
   }).join('\n');
 
   const pregunta = b.pregunta ? `<tr><td style="padding:4px 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.crema};border:1px solid ${C.cremaBorde};border-radius:14px"><tr><td style="padding:14px 16px">
-<div style="color:${C.cremaTexto};font:700 14px ${TITULO}">⚡ Pregunta relámpago: ¿te atreves?</div>
+<div style="color:${C.cremaTexto};font:700 14px ${TITULO}">${conIco('rayo-naranja', 16, 'Pregunta relámpago: ¿te atreves?')}</div>
 <div style="margin:6px 0 10px;color:${C.tinta};font:14px/1.5 ${FUENTE}">${esc(b.pregunta.enunciado)}</div>
 ${a(enlaces.pregunta, 'Responder', `display:inline-block;padding:9px 16px;border-radius:10px;background:${C.naranja};color:#ffffff;font:600 13px ${TITULO};text-decoration:none`)}
 </td></tr></table></td></tr>` : '';
@@ -65,7 +68,7 @@ ${f.porQue ? `<div style="color:${C.tinta};font:13px/1.45 ${FUENTE}">${esc(f.por
 <div style="margin-top:5px;font:600 12px ${FUENTE}">${a(f.url, 'Ver la fuente', 'color:#0B63C9;text-decoration:none')} &nbsp;·&nbsp; ${a(`${enlaces.base}/api/fechas/${f.id}.ics`, 'Añadir al calendario', 'color:#0B63C9;text-decoration:none')}</div>
 </td></tr></table></td></tr>`;
   const seccionFechas = listaFechas.length ? `<tr><td style="padding:4px 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid ${C.linea};border-radius:14px"><tr><td style="padding:14px 16px 4px">
-<div style="color:${C.cabecera};font:700 15px ${TITULO}">📅 Fechas que vienen</div>
+<div style="color:${C.cabecera};font:700 15px ${TITULO}">${conIco('calendario-marino', 18, 'Fechas que vienen')}</div>
 <div style="margin:3px 0 4px;color:${C.gris};font:12px/1.45 ${FUENTE}">Según tu especialidad y tus temas, comprobadas en su fuente.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${listaFechas.map(filaFecha).join('')}</table>
 </td></tr></table></td></tr>` : '';
@@ -77,7 +80,7 @@ ${f.porQue ? `<div style="color:${C.tinta};font:13px/1.45 ${FUENTE}">${esc(f.por
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
 <tr><td style="padding:0 0 14px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td style="padding-right:10px"><img src="${esc(enlaces.base)}/correo/nuberu.png" width="48" height="42" alt="Nuberu" style="display:block;border:0"></td>
-<td><div style="color:${C.cabecera};font:700 18px ${TITULO}">Nuberu semanal${estrellas ? ` <span title="Una estrella por cada semana que abres tu boletín" style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:${C.naranja};color:#ffffff;font:700 12px ${TITULO};vertical-align:middle">★ ${estrellas}</span>` : ''}</div><div style="color:${C.gris};font:12px ${FUENTE}">Semana ${semana} · ${esc(dia)}</div></td></tr></table></td></tr>
+<td><div style="color:${C.cabecera};font:700 18px ${TITULO}">Nuberu semanal${estrellas ? ` <span title="Una estrella por cada semana que abres tu boletín" style="display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:${C.naranja};color:#ffffff;font:700 12px ${TITULO};vertical-align:middle">${ico('estrella-blanca', 12) ? `${ico('estrella-blanca', 12)}&nbsp;` : 'Estrellas: '}${estrellas}</span>` : ''}</div><div style="color:${C.gris};font:12px ${FUENTE}">Semana ${semana} · ${esc(dia)}</div></td></tr></table></td></tr>
 <tr><td style="padding:0 0 12px"><div style="padding:14px 16px;border-radius:14px;background:${C.boton};color:#ffffff;font:15px/1.5 ${FUENTE}">${saludo} Esta semana te traigo <b>${novedades}</b>${esc(reparto)}.</div></td></tr>
 <tr><td style="padding:0 0 14px">${etiqueta(`Nivel: ${NIVELES[b.nivel]}`, false)} ${b.temas.map(t => etiqueta(t, true)).join(' ')}</td></tr>
 ${bajadas ? `<tr><td style="padding:0 0 12px;color:${C.gris};font:13px/1.5 ${FUENTE}">Esta semana, ${bajadas === 1 ? '1 noticia va' : `${bajadas} noticias van`} a nivel ${NIVELES[b.nivel - 1]}: sus fuentes no daban para ${NIVELES[b.nivel]}. Así no te quedas sin ellas.</td></tr>` : ''}
@@ -87,7 +90,7 @@ ${pregunta}
 ${seccionFechas}
 <tr><td style="padding:4px 0 6px;color:${C.gris};font:12px ${FUENTE};text-align:center">Elige cómo quieres el próximo boletín:</td></tr>
 <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-${boton(enlaces.masComplejo, '↑ Más complejo', C.boton)}${boton(enlaces.masSencillo, '↓ Más sencillo', C.boton)}${boton(enlaces.anadirTema, '+ Añadir tema', C.naranja)}
+${boton(enlaces.masComplejo, conIco('flecha-arriba-blanca', 14, 'Más complejo'), C.boton)}${boton(enlaces.masSencillo, conIco('flecha-abajo-blanca', 14, 'Más sencillo'), C.boton)}${boton(enlaces.anadirTema, conIco('mas-blanco', 14, 'Añadir tema'), C.naranja)}
 </tr></table></td></tr>
 <tr><td style="padding:18px 8px 0;color:${C.gris};font:12px/1.6 ${FUENTE};text-align:center">
 Resúmenes generados con inteligencia artificial a partir de las fuentes enlazadas. Nuberu informa, no prescribe: no sustituye a los protocolos del hospital ni a tu juicio clínico.<br>
@@ -95,10 +98,13 @@ ${a(enlaces.preferencias, 'Preferencias', 'color:#0B63C9')} · ${a(enlaces.baja,
 Recibes este correo porque te diste de alta con ${esc(sus.email)}.<br>Proyecto Nuberu · Piloto${hospital ? ` · ${esc(hospital)}` : ''}
 </td></tr></table>${urlSegura(enlaces.apertura) ? `<img src="${esc(enlaces.apertura)}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">` : ''}</td></tr></table></body></html>`;
 
-  const texto = [`NUBERU SEMANAL · Semana ${semana} · ${dia}${estrellas ? ` · ★ ${estrellas}` : ''}`, '', `${saludo} Esta semana te traigo ${novedades}${reparto}. Nivel: ${NIVELES[b.nivel]}.`, '',
-    ...b.items.map(i => `• [${i.etiqueta} · ${i.tipo} · ${i.fuente}${i.bajado && !i.sinIA ? ` · nivel ${NIVELES[i.nivel]}` : ''}] ${i.titular}\n  ${i.resumen}${urlSegura(i.url) ? `\n  Fuente: ${i.url}` : ''}\n`),
-    ...(b.pregunta ? [`⚡ Pregunta relámpago: ${b.pregunta.enunciado}`, `  Responder: ${enlaces.pregunta}`, ''] : []),
-    ...(listaFechas.length ? ['📅 Fechas que vienen (según tu especialidad y tus temas)', ...listaFechas.map(f => `• ${rotuloFecha(f, anio)} · ${TIPO_ROTULO[f.tipo] || 'Fecha'}: ${f.titulo}${f.lugar ? ` (${f.lugar})` : ''}\n  ${f.url}\n  Añadir al calendario: ${enlaces.base}/api/fechas/${f.id}.ics`), ''] : []),
+  const texto = [`NUBERU SEMANAL · Semana ${semana} · ${dia}${estrellas ? ` · Estrellas: ${estrellas}` : ''}`, '', `${saludo} Esta semana te traigo ${novedades}${reparto}. Nivel: ${NIVELES[b.nivel]}.`,
+    ...(bajadas ? [`Esta semana, ${bajadas === 1 ? '1 noticia va' : `${bajadas} noticias van`} a nivel ${NIVELES[b.nivel - 1]}: sus fuentes no daban para ${NIVELES[b.nivel]}.`] : []), '',
+    ...b.items.map((i, k) => `• [${i.etiqueta} · ${i.tipo} · ${i.fuente}${i.bajado && !i.sinIA ? ` · nivel ${NIVELES[i.nivel]}` : ''}] ${i.titular}\n  ${i.resumen}`
+      + `${i.sinIA ? '\n  (Texto original de la fuente, sin resumir.)' : i.textoCompleto ? '\n  (Resumida con el artículo completo en acceso abierto.)' : ''}`
+      + `${urlSegura(i.url) ? `\n  Fuente: ${i.url}` : ''}${typeof enlaces.voto === 'function' ? `\n  ¿Te ha servido? Sí: ${enlaces.voto(k, 1)} · No: ${enlaces.voto(k, -1)}` : ''}\n`),
+    ...(b.pregunta ? [`Pregunta relámpago: ${b.pregunta.enunciado}`, `  Responder: ${enlaces.pregunta}`, ''] : []),
+    ...(listaFechas.length ? ['Fechas que vienen (según tu especialidad y tus temas)', ...listaFechas.map(f => `• ${rotuloFecha(f, anio)} · ${TIPO_ROTULO[f.tipo] || 'Fecha'}: ${f.titulo}${f.lugar ? ` (${f.lugar})` : ''}\n  ${f.url}\n  Añadir al calendario: ${enlaces.base}/api/fechas/${f.id}.ics`), ''] : []),
     `Más complejo: ${enlaces.masComplejo}`, `Más sencillo: ${enlaces.masSencillo}`, `Añadir tema: ${enlaces.anadirTema}`, '',
     'Resúmenes generados con inteligencia artificial a partir de las fuentes enlazadas. Nuberu informa, no prescribe.',
     `Preferencias: ${enlaces.preferencias}`, `Darte de baja: ${enlaces.baja}`].join('\n');

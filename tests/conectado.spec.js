@@ -11,7 +11,7 @@ function ultimoCorreo(para) {
   if (!txt) throw new Error(`no hay correo para ${para}`);
   return txt;
 }
-// el HTML del último correo a esa persona (para los enlaces que solo van en el HTML, como el 👍/👎)
+// el HTML del último correo a esa persona (para los enlaces que solo van en el HTML, como el «¿Te ha servido?»)
 function ultimoHtml(para) {
   const nombres = readdirSync(BUZON).filter(f => f.endsWith('.txt')).sort().reverse();
   const n = nombres.find(f => readFileSync(path.join(BUZON, f), 'utf8').startsWith(`Para: ${para}`));
@@ -49,7 +49,8 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#screen .news').first()).toContainText('Prueba:');
     await expect(page.locator('#screen .ml-hi')).toContainText('10 novedades', { useInnerText: false });
     // la estrella: ver el boletín cuenta como abrirlo esta semana
-    await expect(page.locator('#screen .estrella')).toHaveText('★ 1');
+    await expect(page.locator('#screen .estrella')).toHaveText('1');
+    await expect(page.locator('#screen .estrella svg')).toBeVisible();
     await expect(page.locator('#insignia')).toBeVisible();
     await esperar(800); await sinProblemas('boletín real');
     await expect(page.locator('#previewBox .cap')).toHaveText('Tu boletín de esta semana');
@@ -150,11 +151,16 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     const voto = ultimoHtml(correo).match(/href="([^"]*\/voto\?[^"]*?n=9&amp;v=-1)"/)[1].replace(/&amp;/g, '&');
     const bid = new URL(voto).searchParams.get('b'), tok = new URL(voto).searchParams.get('t');
     const votoDe = async () => (await (await request.get(`/api/boletines/${bid}?t=${tok}`)).json()).boletin.items[9].voto;
-    expect(await (await request.get(voto)).text(), 'abrir el enlace (como un analizador) no vota').toContain('Un momento');
+    expect(await (await request.get(voto)).text(), 'abrir el enlace (como un analizador) no vota').toContain('Confírmalo con un toque');
     expect(await votoDe()).toBeUndefined();
     await page.goto(voto);
-    await expect(page.locator('#titulo')).toHaveText('¡Gracias!');
+    // ni ejecutar el JavaScript de la página vota (algunos analizadores lo hacen): hace falta tocar el botón
+    await expect(page.locator('#botones button.elegido')).toHaveText('No');
     expect(page.url(), 'el token sale de la dirección').not.toContain('t=');
+    await esperar(500);
+    expect(await votoDe(), 'cargar la página no vota').toBeUndefined();
+    await page.locator('#botones button[data-v="-1"]').click();
+    await expect(page.locator('#titulo')).toHaveText('¡Gracias!');
     expect(await votoDe()).toBe(-1);
     expect(txt).toMatch(/Añadir al calendario: \S+\/api\/fechas\/[a-f0-9]{12}\.ics/);
   });
@@ -171,7 +177,19 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#toPreview')).toHaveText('Ver el próximo boletín');
     await page.click('#toPreview');
     await expect(page.locator('#app')).toHaveAttribute('data-step', 'done');
-    await expect(page.locator('#screen .news').first()).toContainText('nivel Tormenta', { timeout: 20_000 });
+    await expect(page.locator('#screen .ml-tags')).toContainText('Nivel: Tormenta', { timeout: 20_000 });
+    const b = (await (await request.get(`/api/suscripcion?t=${token}`)).json()).boletin;
+    expect(b.nivel).toBe(2);
+    expect(b.items.some(i => i.nivel === 2 && !i.bajado), 'hay noticias en Tormenta').toBe(true);
+    // la que no da para Tormenta va en Chaparrón, y la web lo dice en la noticia y al leerla
+    const k = b.items.findIndex(i => i.bajado && !i.sinIA);
+    expect(k, 'alguna noticia de las de muestra baja a Chaparrón').toBeGreaterThanOrEqual(0);
+    const n = page.locator(`#screen .news[data-leer="${k}"]`);
+    for (let i = 0; i < 10 && !(await n.isVisible()); i++) { await page.click('#screen .ml-more'); await esperar(300); }
+    await expect(n.locator('.bajada')).toHaveText('Chaparrón');
+    await n.click();
+    await expect(page.locator('#notaSheet')).toContainText('la fuente no da para Tormenta');
+    await page.locator('#notaSheet [data-close]').click();
   });
 
   await test.step('baja desde el correo: pide confirmarla con un clic (los escáneres de correo no dan de baja) y se puede anular', async () => {

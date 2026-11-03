@@ -1,10 +1,13 @@
 // Página del panel de gasto (/admin), a la que lleva el botón «Administrador» del pie de la web. Pide usuario y
 // contraseña (NUBERU_ADMIN_USUARIO y NUBERU_ADMIN_CONTRASENA), guarda solo la sesión en esta pestaña y muestra el gasto
 // real de la IA con /api/admin/costes. Sin datos de nadie: solo importes y recuentos.
-import { LISTS, CATS } from './datos.mjs';
+import { LISTS, CATS, solapa } from './datos.mjs';
+import { svgIcono } from './iconos.mjs';
 
 // especialidades por profesión y temas por categoría, para los formularios de la demo (sin «<» que cierre el script)
-const DATOS = JSON.stringify({ listas: Object.fromEntries(Object.entries(LISTS).map(([p, l]) => [p, l.map(s => s.n)])), temas: CATS.map(c => ({ n: c.n, t: c.t })) }).replace(/</g, '\\u003c');
+const TODOS_TEMAS = CATS.flatMap(c => c.t);
+const solapan = Object.fromEntries(Object.values(LISTS).flat().map(s => [s.n, TODOS_TEMAS.filter(t => solapa(s.n, t))]).filter(([, t]) => t.length));
+const DATOS = JSON.stringify({ si: svgIcono('pulgar-arriba'), no: svgIcono('pulgar-abajo'), listas: Object.fromEntries(Object.entries(LISTS).map(([p, l]) => [p, l.map(s => s.n)])), temas: CATS.map(c => ({ n: c.n, t: c.t })), solapan }).replace(/</g, '\\u003c');
 
 export const paginaAdmin = () => `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -22,7 +25,7 @@ input{width:100%;padding:11px 12px;border:1px solid var(--borde);border-radius:1
 button{padding:11px 16px;border:0;border-radius:10px;background:var(--acento);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 #entrar button{width:100%;margin-top:16px}.salir{background:none;color:var(--acento);padding:6px 4px;text-decoration:underline}
 .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:18px}
-.t{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:14px}.t b{display:block;font-size:22px}.t small{color:var(--suave)}
+.t{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:14px}.t b{display:block;font-size:22px}.votos svg{width:20px;height:20px;vertical-align:-3px;margin:0 4px 0 2px;color:var(--acento)}.t small{color:var(--suave)}
 table{width:100%;border-collapse:collapse;background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;overflow:hidden;margin-bottom:18px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--borde);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--suave);font-weight:600;font-size:13px}
 .err{color:#c0392b;margin:10px 0 0}.envolver{overflow-x:auto}[hidden]{display:none!important}
@@ -48,12 +51,12 @@ th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--borde);whi
       <form id="vista" class="caja"><h3>Ver el correo de…</h3>
         <label>Profesión<select id="vProf"><option value="med">Medicina</option><option value="enf">Enfermería</option><option value="otr">Otras</option></select></label>
         <label>Especialidad o unidad<select id="vEsp"></select></label>
-        <label>Temas (hasta 5; Ctrl o ⌘ para elegir varios)<select id="vTemas" multiple size="7"></select></label>
+        <label>Temas (hasta 5; Ctrl (o Cmd en Mac) para elegir varios)<select id="vTemas" multiple size="7"></select></label>
         <label>Nivel<select id="vNivel"><option value="0">Orbayu</option><option value="1" selected>Chaparrón</option><option value="2">Tormenta</option></select></label>
         <button>Generar vista previa</button><p class="estado" id="vEstado" role="status"></p></form>
       <form id="enviar" class="caja"><h3>Enviar ahora el boletín de la semana a…</h3>
         <label>Correo de la suscripción<input id="eCorreo" type="email" placeholder="nombre@hospitaldejove.com" autocomplete="off" required></label>
-        <p class="estado">Tiene que estar dado de alta y con el correo confirmado. Cuenta como el boletín de esta semana: el lunes no se le repite.</p>
+        <p class="estado">Tiene que estar dado de alta y con el correo confirmado. Cuenta como el boletín de esta semana (de lunes a domingo): esta semana ya no se le repite.</p>
         <button>Enviar ahora</button><p class="estado" id="eEstado" role="status"></p></form>
     </div>
     <iframe id="vMarco" sandbox="" title="Vista previa del correo" hidden></iframe>
@@ -78,11 +81,11 @@ function valoraciones(v) {
   if (!v) return '';
   const pc = x => (x.utiles + x.noUtiles ? Math.round(100 * x.utiles / (x.utiles + x.noUtiles)) + ' %' : '—');
   const fila = (nombre, x) => '<tr><td>' + esc(nombre) + '</td><td>' + x.utiles + '</td><td>' + x.noUtiles + '</td><td>' + pc(x) + '</td></tr>';
-  return '<h2 style="font-size:18px;margin:26px 0 4px">¿Les ha servido? (30 días)</h2><p>Lo que votan con 👍/👎 en cada noticia, desde el correo o la web.</p>'
-    + '<div class="tarjetas"><div class="t"><small>Valoraciones</small><b>👍 ' + v.utiles + ' · 👎 ' + v.noUtiles + '</b><small>' + (v.porcentaje == null ? 'Aún no hay votos' : v.porcentaje + ' % útiles') + '</small></div></div>'
-    + '<div class="envolver"><table><tr><th>Por nivel</th><th>👍</th><th>👎</th><th>Útiles</th></tr>' + Object.entries(v.porNivel).map(([n, x]) => fila(n, x)).join('')
+  return '<h2 style="font-size:18px;margin:26px 0 4px">¿Les ha servido? (30 días)</h2><p>Lo que votan con «Sí» o «No» en cada noticia, desde el correo o la web.</p>'
+    + '<div class="tarjetas"><div class="t"><small>Valoraciones</small><b class="votos">' + DATOS.si + v.utiles + ' · ' + DATOS.no + v.noUtiles + '</b><small>' + (v.porcentaje == null ? 'Aún no hay votos' : v.porcentaje + ' % útiles') + '</small></div></div>'
+    + '<div class="envolver"><table><tr><th>Por nivel</th><th>Sí</th><th>No</th><th>Útiles</th></tr>' + Object.entries(v.porNivel).map(([n, x]) => fila(n, x)).join('')
     + fila('Especialidad', v.porGrupo.especialidad) + fila('Temas', v.porGrupo.temas) + '</table></div>'
-    + (v.porFuente.length ? '<div class="envolver"><table><tr><th>Por fuente</th><th>👍</th><th>👎</th><th>Útiles</th></tr>' + v.porFuente.map(f => fila(f.fuente, f)).join('') + '</table></div>' : '');
+    + (v.porFuente.length ? '<div class="envolver"><table><tr><th>Por fuente</th><th>Sí</th><th>No</th><th>Útiles</th></tr>' + v.porFuente.map(f => fila(f.fuente, f)).join('') + '</table></div>' : '');
 }
 async function cargar() {
   const r = await fetch('/api/admin/costes', { headers: { authorization: 'Bearer ' + sesion.get() } });
@@ -113,20 +116,35 @@ $('#salir').addEventListener('click', async () => {
 /* ---------- botones de la demo ---------- */
 const FASES = { cola: 'En cola…', buscando: 'Buscando en las fuentes…', eligiendo: 'Eligiendo las noticias…', resumiendo: 'Resumiendo…', enviando: 'Enviando el correo…', listo: 'Listo' };
 const autorizado = () => ({ 'content-type': 'application/json', authorization: 'Bearer ' + sesion.get() });
-function rellenarEspecialidades() { $('#vEsp').innerHTML = DATOS.listas[$('#vProf').value].map(n => '<option>' + esc(n) + '</option>').join(''); }
+function rellenarEspecialidades() { $('#vEsp').innerHTML = DATOS.listas[$('#vProf').value].map(n => '<option>' + esc(n) + '</option>').join(''); marcarIncluidos(); }
+// los temas que ya cubre la especialidad no se ofrecen (no cuentan para el límite de 5)
+function marcarIncluidos() {
+  const ya = DATOS.solapan[$('#vEsp').value] || [];
+  for (const o of $('#vTemas').options) {
+    const dentro = ya.includes(o.value);
+    o.disabled = dentro; if (dentro) o.selected = false;
+    o.textContent = o.value + (dentro ? ' · ya incluido' : '');
+  }
+}
+$('#vTemas').innerHTML = DATOS.temas.map(c => '<optgroup label="' + esc(c.n) + '">' + c.t.map(t => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('') + '</optgroup>').join('');
 $('#vProf').addEventListener('change', rellenarEspecialidades);
+$('#vEsp').addEventListener('change', marcarIncluidos);
 rellenarEspecialidades();
-$('#vTemas').innerHTML = DATOS.temas.map(c => '<optgroup label="' + esc(c.n) + '">' + c.t.map(t => '<option>' + esc(t) + '</option>').join('') + '</optgroup>').join('');
 async function trabajo(tipo, cuerpo, estado) {
   const pinta = (txt, mal) => { estado.textContent = txt; estado.classList.toggle('err', !!mal); };
   pinta('Empezando…');
-  let r = await fetch('/api/admin/' + tipo, { method: 'POST', headers: autorizado(), body: JSON.stringify(cuerpo) });
+  let r;
+  try { r = await fetch('/api/admin/' + tipo, { method: 'POST', headers: autorizado(), body: JSON.stringify(cuerpo) }); }
+  catch { return pinta('Sin conexión con Nuberu. Inténtalo de nuevo.', true); }
   if (r.status === 401) return pedirAcceso('La sesión ha caducado. Vuelve a entrar.');
-  let d = await r.json().catch(() => ({}));
+  const d = await r.json().catch(() => ({}));
   if (!r.ok) return pinta(d.error || 'No se ha podido.', true);
-  for (;;) {
+  const enMarcha = 'El trabajo puede seguir en marcha y terminar igualmente: no lo repitas sin comprobarlo.';
+  for (let fallos = 0; ;) {
     await new Promise(x => setTimeout(x, 1200));
-    r = await fetch('/api/admin/' + tipo + '/' + d.trabajo, { headers: autorizado() });
+    try { r = await fetch('/api/admin/' + tipo + '/' + d.trabajo, { headers: autorizado() }); fallos = 0; }
+    catch { if (++fallos >= 5) return pinta('Se ha perdido la conexión. ' + enMarcha, true); continue; }
+    if (r.status === 401) return pedirAcceso('La sesión ha caducado. ' + enMarcha);
     const t = await r.json().catch(() => ({}));
     if (!r.ok) return pinta(t.error || 'No se ha podido.', true);
     if (t.estado === 'error') return pinta(t.error, true);

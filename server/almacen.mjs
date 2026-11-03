@@ -53,6 +53,8 @@ export function crearAlmacen(ruta) {
       gastoDe().boletines++;
       guardar();
     },
+    /** Un boletín generado que no se guarda (la vista previa del panel): cuenta para el gasto por boletín. */
+    contarGenerado() { gastoDe().boletines++; guardar(); },
     boletin: id => datos.boletines[id] || null,
     boletines: () => Object.values(datos.boletines),
     /** «¿Te ha servido?» de una noticia del boletín: 1 (sí) o -1 (no); vale el último. */

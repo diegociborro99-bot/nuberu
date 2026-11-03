@@ -9,6 +9,7 @@ import { build } from '../scripts/build.mjs';
 import { leerConfig, RAIZ } from './config.mjs';
 import { crearAlmacen } from './almacen.mjs';
 import { crearApp } from './app.mjs';
+import { ICONOS_CORREO } from './iconos.mjs';
 import { crearIA } from './boletin/ia.mjs';
 import { generarBoletin } from './boletin/generar.mjs';
 import { crearEnvio } from './boletin/correo.mjs';
@@ -49,6 +50,7 @@ const app = crearApp({
   enviarBoletin, enviarCodigo: enviarBoletin.codigo, enviarConfirmacion: enviarBoletin.confirmacion,
   pagina: () => html,
   png: readFileSync(path.join(RAIZ, 'src', 'assets', 'nuberu-correo.png')),
+  iconos: Object.fromEntries(Object.keys(ICONOS_CORREO).map(n => [n, readFileSync(path.join(RAIZ, 'src', 'assets', 'iconos', `${n}.png`))])),
 });
 
 // envío de los lunes: preparación de madrugada en lote (mitad de precio) y salida a las 8:00. En modo pruebas, solo si se pide.

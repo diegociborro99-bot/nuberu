@@ -123,3 +123,16 @@ test('lunes: una comprobación no se solapa con otra que sigue en marcha', async
   assert.equal(m.preparados.length, 1);
   m.cerrar();
 });
+
+test('lunes: si mientras la ronda genera se le envía desde el panel (o se da de baja), la ronda no le repite', async () => {
+  const m = montar();
+  const a = m.alta('a@x'), b = m.alta('b@x');
+  const generar = m.semanal;   // la ronda genera en directo (nada preparado): durante esa espera llega el envío del panel
+  m.en(madrid(9, 8, 1));
+  const ronda = generar.comprobar();
+  m.almacen.actualizar(a, { ultimaSemana: '2026-W46' });   // «Enviar ahora» desde el panel
+  m.almacen.actualizar(b, { activa: false });              // baja
+  await ronda;
+  assert.deepEqual(m.enviados, []);
+  m.cerrar();
+});

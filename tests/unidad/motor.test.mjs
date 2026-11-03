@@ -277,6 +277,36 @@ test('Tormenta: con texto completo en abierto, la IA lo lee entero aunque el abs
   assert.equal(vistos.length, 0);
 });
 
+test('Tormenta: el resumen hecho con el texto completo se guarda aparte; la marca dice siempre de dónde salió', async () => {
+  const ia = iaNiveles(), cache = cacheMem();
+  let hay = false; const pedidas = [];
+  const textoCompleto = async a => { pedidas.push(a.id); return hay && a.id === 'pubmed:100' ? { texto: `Resumen: ...\n\n## Results\n${LARGO}`, licencia: 'cc by', pmcid: 'PMC1' } : null; };
+  const f = conTextos(['pubmed:100']);
+  // 1) sin texto completo (Europe PMC caído): resumen con el abstract, sin la marca
+  const b1 = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: f, cache, textoCompleto });
+  assert.equal(b1.items.find(i => i.id === 'pubmed:100').textoCompleto, false);
+  // 2) ya hay texto completo: se resume con él (no vale el del abstract guardado) y lleva la marca
+  hay = true;
+  const b2 = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: f, cache, textoCompleto });
+  assert.equal(b2.items.find(i => i.id === 'pubmed:100').textoCompleto, true);
+  assert.deepEqual(ia.pedidos.filter(p => p.id === 'pubmed:100').map(p => p.completo), [false, true]);
+  assert.ok(cache.m.has('pubmed:100:2') && cache.m.has('pubmed:100:2:tc'));
+  // 3) con el resumen del texto completo ya hecho, ni se vuelve a pedir el texto
+  pedidas.length = 0;
+  const b3 = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes: f, cache, textoCompleto });
+  assert.equal(b3.items.find(i => i.id === 'pubmed:100').textoCompleto, true);
+  assert.ok(pedidas.length > 0 && !pedidas.includes('pubmed:100'), 'solo se pide para las demás clínicas');
+});
+
+test('Tormenta: si la IA falla, la noticia sale sin resumir y sin decir «artículo completo»', async () => {
+  const ia = iaNiveles();
+  ia.resumir = async () => { throw new Error('IA caída'); };
+  const textoCompleto = async a => (a.id === 'pubmed:101' ? { texto: `## Results\n${LARGO}`, licencia: 'cc by', pmcid: 'PMC1' } : null);
+  const b = await generarBoletin({ ...SUS, nivel: 2 }, { ia, fuentes, cache: cacheMem(), textoCompleto, registro: { warn() {} } });
+  const i = b.items.find(x => x.id === 'pubmed:101');
+  assert.equal(i.sinIA, true); assert.equal(i.textoCompleto, false);
+});
+
 test('Chaparrón y Orbayu no cambian: el nivel pedido para todas', async () => {
   for (const nivel of [0, 1]) {
     const b = await generarBoletin({ ...SUS, nivel }, { ia: iaNiveles(), fuentes, cache: cacheMem() });

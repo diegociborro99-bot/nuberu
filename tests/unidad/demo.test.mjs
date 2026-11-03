@@ -104,6 +104,33 @@ test('panel: la página trae los formularios de la demo con las especialidades y
   assert.match(p, /id="vista"/); assert.match(p, /id="enviar"/);
   assert.match(p, /Cardiología/); assert.match(p, /Enfermería Pediátrica/); assert.match(p, /Becas y financiación/);
   assert.match(p, /sandbox/, 'la vista previa va en un marco sin scripts');
-  assert.doesNotMatch(p, /<\/script>[^]*<\/script>[^]*<\/script>/, 'los datos no rompen el script');
+  assert.equal(p.match(/<\/script>/gi).length, 1, 'los datos no rompen el script: un solo cierre');
+  assert.doesNotMatch(p.slice(p.indexOf('const DATOS ='), p.indexOf('</script>')), /<\/?(script|svg)/i, 'dentro del script, «<» va escapado');
+  // los temas que ya cubre la especialidad no se ofrecen en el formulario
+  const datos = JSON.parse(p.match(/const DATOS = (.*);/)[1]);
+  assert.deepEqual(datos.solapan['Pediatría y sus Áreas Específicas'], ['Pediatría']);
+  m.cerrar();
+});
+
+test('enviar ahora: si se da de baja mientras se prepara, no se le envía', async () => {
+  const m = await montar();
+  await m.entrar();
+  const s = m.alta('ana@hospitaldejove.com');
+  const r = await m.pedir('/api/admin/enviar', { metodo: 'POST', cuerpo: { email: 'ana@hospitaldejove.com' } });
+  assert.equal(r.status, 202);
+  m.almacen.actualizar(s, { activa: false });   // la baja llega durante la generación
+  const t = await m.hastaListo(`/api/admin/enviar/${r.datos.trabajo}`);
+  assert.equal(t.estado, 'error'); assert.match(t.error, /baja/);
+  assert.equal(m.enviados.length, 0);
+  m.cerrar();
+});
+
+test('ver el correo: la vista previa cuenta como boletín generado (su gasto entra en «por boletín»)', async () => {
+  const m = await montar();
+  await m.entrar();
+  const r = await m.pedir('/api/admin/vista', { metodo: 'POST', cuerpo: PERFIL });
+  await m.hastaListo(`/api/admin/vista/${r.datos.trabajo}`);
+  const c = await m.pedir('/api/admin/costes');
+  assert.equal(c.datos.hoy.boletines, 1);
   m.cerrar();
 });

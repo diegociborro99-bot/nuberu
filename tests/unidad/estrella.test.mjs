@@ -74,7 +74,8 @@ const boletin = { id: 'B1', creado: '2026-11-02T08:00:00Z', especialidad: 'Cardi
 test('correo: imagen de apertura e insignia con las estrellas ganadas', () => {
   const sin = componerCorreo(boletin, { email: 'x@y.z', semanas: [] }, enlaces, {});
   assert.ok(sin.html.includes('https://n.example/e/T/B1.gif'));
-  assert.doesNotMatch(sin.html, /★/);
+  assert.doesNotMatch(sin.html, /estrella-blanca/);
   const con = componerCorreo(boletin, { email: 'x@y.z', semanas: ['2026-W44', '2026-W45'] }, enlaces, {});
-  assert.match(con.html, /★ 2/);
+  assert.match(con.html, /src="https:\/\/n\.example\/correo\/iconos\/estrella-blanca\.png"[^>]*>&nbsp;2</, 'insignia con el icono propio de la estrella');
+  assert.match(con.texto, /Estrellas: 2/);
 });

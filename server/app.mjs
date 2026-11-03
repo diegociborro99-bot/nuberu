@@ -40,7 +40,7 @@ const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...
 // usuario y contraseña del panel: misma forma Unicode (una «ñ» puede llegar como un carácter o como n + tilde) y sin espacios sobrantes
 const huella = s => createHash('sha256').update(String(s).normalize('NFC').trim()).digest();
 
-export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
+export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, iconos = {}, registro = console, ahora = Date.now }) {
   const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map(), codigos = new Map(), trabajosAdmin = new Map();
   let activos = 0;
 
@@ -171,6 +171,9 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
       return res.end(calendario(f, { ahora: new Date(ahora()) }));
     }
     if (m === 'GET' && ruta === '/correo/nuberu.png' && png) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(png); }
+    // iconos del correo: solo los de la lista (nada de rutas libres)
+    const icono = m === 'GET' && ruta.match(/^\/correo\/iconos\/([a-z-]+)\.png$/);
+    if (icono && Object.hasOwn(iconos, icono[1])) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(iconos[icono[1]]); }
     if (m === 'GET' && ruta === '/api/estado') return responder(res, 200, { ok: true, ia: !!ia, correo: !!config.resendKey, dominios: config.dominios, admin: !!config.admin });
     if (ruta === '/admin' || ruta.startsWith('/api/admin/')) {
       // panel de gasto, solo para quien administra: usuario y contraseña (variables de entorno) → sesión con caducidad
@@ -189,13 +192,16 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
       if (m === 'POST' && ruta === '/api/admin/salir') { await leerCuerpo(req, { json: false }); sesiones.delete(token); return responder(res, 200, { ok: true }); }
       if (!(sesiones.get(token) > ahora())) { sesiones.delete(token); throw new ErrorHttp(401, 'Sesión caducada o no válida. Vuelve a entrar.'); }
       if (m === 'GET' && ruta === '/api/admin/costes') {
-        return responder(res, 200, { ...informeCostes(almacen.gastos(), { cambio: config.cambioEUR }), valoraciones: informeValoraciones(almacen.boletines(), { ahora: ahora() }) });
+        // las valoraciones, solo de correos confirmados: sin buzón del hospital no hay votos que cuenten
+        const confirmadas = new Set(almacen.suscripciones().filter(confirmada).map(s => s.id));
+        return responder(res, 200, { ...informeCostes(almacen.gastos(), { cambio: config.cambioEUR }), valoraciones: informeValoraciones(almacen.boletines().filter(b => confirmadas.has(b.suscripcionId)), { ahora: ahora() }) });
       }
       if (m === 'POST' && ruta === '/api/admin/vista') {
         // el correo de cualquier perfil, generado como uno de verdad pero sin guardarlo en nadie ni contar como abierto
         const perfil = validarPerfil(await leerCuerpo(req)), base = baseDe(req) || 'https://nuberu.invalid';
         const t = trabajoAdmin('vista', async t => {
           const b = await crearBoletin(perfil, { progreso: f => { t.fase = f; } });
+          almacen.contarGenerado();   // gasta IA como uno de verdad: cuenta en «por boletín» del panel
           t.html = componerCorreo(b, { email: 'vista-previa@nuberu', semanas: [] }, { ...enlaces(base, 'vista-previa', b.id), apertura: '' }, { hospital: config.hospital }).html;
         });
         return responder(res, 202, { trabajo: t.id });
@@ -211,6 +217,8 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
         const t = trabajoAdmin('enviar', async t => {
           const b = { ...(await crearBoletin({ especialidad: s.especialidad, prof: s.prof, temas: [...s.temas], nivel: s.nivel }, { progreso: f => { t.fase = f; } })), semana: semanaISO() };
           almacen.guardarBoletin(b, s.id);
+          // mientras se generaba, pudo darse de baja: entonces no se le envía
+          if (!s.activa || !confirmada(s)) throw new Error('Se ha dado de baja mientras se preparaba: no se le envía.');
           t.fase = 'enviando';
           t.envio = await enviarYMarcar(b, s, base);
           if (!t.envio.ok) throw new Error(t.envio.error || 'No se ha podido enviar el correo.');

@@ -1,4 +1,4 @@
-// «¿Te ha servido?» 👍/👎 en cada noticia: desde el correo (enlace a una página mínima que anota el voto con
+// «¿Te ha servido?» (Sí / No) en cada noticia: desde el correo (enlace a una página mínima que anota el voto con
 // JavaScript, para que los analizadores de enlaces del correo corporativo no voten solos) y desde la web.
 // En el panel de administración, las valoraciones agregadas.
 import { test } from 'node:test';
@@ -29,7 +29,7 @@ async function montar(env = {}) {
     const tipo = r.headers.get('content-type') || '';
     return { status: r.status, tipo, cabeceras: r.headers, datos: tipo.includes('json') ? await r.json() : await r.text() };
   };
-  const alta = email => { const s = almacen.crearSuscripcion({ id: email, token: `tok-${email}`, email, prof: 'med', especialidad: 'Cardiología', temas: [], nivel: 1, activa: true, confirmada: true }); return s; };
+  const alta = (email, extra = {}) => { const s = almacen.crearSuscripcion({ id: email, token: `tok-${email}`, email, prof: 'med', especialidad: 'Cardiología', temas: [], nivel: 1, activa: true, confirmada: true, ...extra }); return s; };
   return { almacen, pedir, alta, cerrar: () => { srv.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 
@@ -49,7 +49,7 @@ test('votar: quien recibió el boletín puede decir si cada noticia le ha servid
   m.cerrar();
 });
 
-test('página de voto del correo: abrirla no vota (la carga un analizador de enlaces); el voto lo manda su JavaScript', async () => {
+test('página de voto del correo: abrirla no vota (la carga un analizador de enlaces); el voto sale al tocar el botón', async () => {
   const m = await montar();
   const s = m.alta('a@hospitaldejove.com');
   m.almacen.guardarBoletin(boletin('b1'), s.id);
@@ -59,6 +59,9 @@ test('página de voto del correo: abrirla no vota (la carga un analizador de enl
   assert.match(r.datos, /\/api\/boletines\//); assert.match(r.datos, /x-nuberu-token/);
   assert.doesNotMatch(r.datos, new RegExp(s.token), 'el token no se escribe en la página: lo lee el JavaScript de la dirección');
   assert.equal(m.almacen.boletin('b1').items[0].voto, undefined, 'abrirla no vota');
+  // el POST solo sale de un clic: no hay petición al cargar
+  const guion = r.datos.slice(r.datos.indexOf('<script>'));
+  assert.ok(guion.indexOf('fetch(') > guion.indexOf("addEventListener('click'"), 'el voto se manda dentro del clic');
   m.cerrar();
 });
 
@@ -108,4 +111,18 @@ test('correo: si en Tormenta alguna noticia baja a Chaparrón, se dice arriba y 
   assert.match(c.texto, /nivel Chaparrón\] Titular 2/);
   const normal = componerCorreo(boletin('b1'), { email: 'a@b.c' }, e, {});
   assert.doesNotMatch(normal.html, /no da para más|no daban para/);
+});
+
+test('panel: los votos de correos sin confirmar no cuentan (sin buzón del hospital no hay votos); al confirmar, sí', async () => {
+  const m = await montar({ NUBERU_ADMIN_USUARIO: 'admin', NUBERU_ADMIN_CONTRASENA: 'Prueba-123' });
+  const s = m.alta('sin@hospitaldejove.com', { confirmada: false });
+  m.almacen.guardarBoletin(boletin('b9'), s.id);
+  const r = await m.pedir('/api/boletines/b9/voto', { metodo: 'POST', cuerpo: { n: 0, v: -1 }, cabeceras: { 'x-nuberu-token': s.token } });
+  assert.equal(r.status, 200, 'se guarda: en la demo se vota antes de abrir el correo');
+  const { token } = (await m.pedir('/api/admin/sesion', { metodo: 'POST', cuerpo: { usuario: 'admin', contrasena: 'Prueba-123' } })).datos;
+  const informe = async () => (await m.pedir('/api/admin/costes', { cabeceras: { authorization: `Bearer ${token}` } })).datos.valoraciones;
+  assert.equal((await informe()).noUtiles, 0, 'sin confirmar, no cuenta');
+  m.almacen.actualizar(s, { confirmada: true });
+  assert.equal((await informe()).noUtiles, 1, 'confirmado, cuenta');
+  m.cerrar();
 });

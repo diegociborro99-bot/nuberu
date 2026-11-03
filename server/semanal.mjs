@@ -50,10 +50,13 @@ export function crearSemanal({ almacen, preparar, generar, enviar, ahora = () =>
     }
 
     let enviados = 0, i = 0;
+    const yaNo = s => s.ultimaSemana === semana || !s.activa || s.confirmada === false;
     const uno = async s => {
+      if (yaNo(s)) return;
       let b = preparado(s);
       try {
         if (!b) { b = { ...(await generar(perfil(s))), semana }; almacen.guardarBoletin(b, s.id); }
+        if (yaNo(s)) return;   // mientras se generaba: enviado desde el panel, baja…
         const r = await enviar(b, s);
         if (!r.ok) throw new Error(r.error || 'envío fallido');
         almacen.marcarEnviado(b.id, semana); enviados++;
