@@ -17,7 +17,8 @@ const enlace = (txt, etiqueta) => txt.match(new RegExp(`${etiqueta}: (\\S+)`))[1
 test('demo conectada de principio a fin', async ({ page, request }, info) => {
   const correo = `e2e.${info.project.name}.${info.repeatEachIndex}.${Date.now()}@hospitaldejove.com`; // único: repetir la prueba no choca con un alta anterior
   const errores = [];
-  page.on('console', m => m.type() === 'error' && errores.push(m.text()));
+  // el código equivocado que la prueba escribe a propósito devuelve 400, y el navegador lo anota en la consola: no cuenta
+  page.on('console', m => m.type() === 'error' && !(m.location().url || '').endsWith('/api/acceso/verificar') && errores.push(m.text()));
   page.on('pageerror', e => errores.push(String(e)));
   const esperar = ms => page.waitForTimeout(ms);
   const sinProblemas = async paso => expect.soft(await revisar(page, paso), `maquetación: ${paso}`).toEqual([]);
@@ -142,17 +143,22 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect.poll(async () => (await suscripcion()).activa).toBe(true);
   });
 
-  await test.step('alta con un correo ya suscrito: no entra en la cuenta; se envía un enlace a ese correo', async () => {
+  await test.step('volver a entrar con el mismo correo: llega un código y, al escribirlo, se entra en las preferencias', async () => {
+    const antes = await suscripcion();
     await page.click('#restart'); await esperar(1300);
-    await page.fill('#email', correo); await page.click('#consentWrap .box');
+    await page.fill('#email', correo);
     await page.click('#p-email button[type=submit]'); await esperar(1300);
-    await page.fill('#q', 'cardio'); await page.press('#q', 'Enter'); await esperar(1500);
-    await page.click('#toLevel'); await esperar(1300);
-    await page.click('#subscribe'); await esperar(800);
-    await expect(page.locator('#app')).toHaveAttribute('data-step', 'level');
-    await expect(page.locator('#toastText')).toContainText('enlace');
-    await expect.poll(() => { try { return ultimoCorreo(correo).includes('Asunto: Tu enlace para entrar en Nuberu'); } catch { return false; } }).toBe(true);
-    expect((await suscripcion()).especialidad, 'no ha cambiado nada').not.toBe('Cardiología');
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'code');
+    await expect(page.locator('#sub-code')).toContainText(correo);
+    await sinProblemas('código por correo');
+    await expect.poll(() => { try { return ultimoCorreo(correo).includes('Asunto: Tu código para entrar en Nuberu'); } catch { return false; } }, { message: 'correo con el código' }).toBe(true);
+    const codigo = ultimoCorreo(correo).match(/Tu código para entrar en Nuberu: (\d{6})/)[1];
+    await page.fill('#codigo', codigo === '000000' ? '111111' : '000000'); await page.click('#p-code button[type=submit]');
+    await expect(page.locator('#codeHint')).toContainText(/incorrecto/i);
+    await page.fill('#codigo', codigo); await page.click('#p-code button[type=submit]');
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'prefs');
+    await esperar(800); await sinProblemas('preferencias tras el código');
+    expect(await suscripcion(), 'volver a entrar no cambia nada').toEqual(antes);
   });
 
   expect(errores, 'errores en la consola').toEqual([]);

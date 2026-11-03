@@ -55,7 +55,7 @@ const app = $('#app'), mascot = $('#mascot'), bubble = $('#bubble'), bubbleText 
 const unscroll = el => el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } }, { passive: true });
 [app, ...document.querySelectorAll('.panel,.gridvp')].forEach(unscroll);
 const P = Object.fromEntries($$('.panel').map(p => [p.dataset.step, p]));
-const KIND = { email: 'hero', bye: 'hero', spec: 'compact', topics: 'compact', level: 'compact', prefs: 'compact', done: 'done' };
+const KIND = { email: 'hero', code: 'hero', bye: 'hero', spec: 'compact', topics: 'compact', level: 'compact', prefs: 'compact', done: 'done' };
 // nombre para frases («novedades de Enfermería Pediátrica») y nombre corto para etiquetas («Enf. Pediátrica», «Matrona»)
 const nice = n => (n || '').replace(/\s*\(.*\)$/, '');
 const short = n => nice(n).replace(/^Enfermería Obstétrico-Ginecológica$/, 'Matrona').replace(/^Enfermería (de |del )?/, 'Enf. $1');
@@ -509,7 +509,7 @@ consent.addEventListener('change', () => {
   $('#consentWrap').classList.remove('error');
   if (consent.checked) { wink(); buzz(8); if (hint.classList.contains('err')) { hint.classList.remove('err'); hint.textContent = HINT0; } }
 });
-$('#p-email').addEventListener('submit', e => {
+$('#p-email').addEventListener('submit', async e => {
   e.preventDefault();
   const v = email.value.trim().toLowerCase();
   const fail = (msg, bubbleMsg, el = field) => {
@@ -520,6 +520,14 @@ $('#p-email').addEventListener('submit', e => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return fail('El formato del correo electrónico no es válido.', 'Mmm… ese correo no me cuadra.');
   const dom = v.split('@')[1];
   if (!DOMAINS.some(d => dom === d || dom.endsWith('.' + d))) return fail(`Utilice su correo corporativo (…@${DOMAINS[0]}).`, 'Solo puedo escribir a correos del hospital.');
+  // con servidor: si el correo ya está suscrito, le llega un código para entrar en sus preferencias (sin repetir el alta)
+  if (ONLINE.activo) {
+    const btn = $('#p-email button[type=submit]'); if (btn.disabled) return;
+    btn.disabled = true;
+    try { if (await accesoOnline(v)) return; }
+    catch (err) { return fail(err.message, 'Uy, ahora mismo no puedo comprobar tu correo.'); }
+    finally { btn.disabled = false; }
+  }
   if (!consent.checked) return fail('Debe aceptar la casilla de consentimiento para recibir el boletín.', 'Antes, marca la casilla de privacidad.', $('#consentWrap'));
   S.email = v; forced = null; email.blur();
   happy(); hop(); rain(5); buzz([10, 30, 10]);

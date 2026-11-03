@@ -21,7 +21,7 @@ async function montar(env = {}, deps = {}) {
     config: leerConfig({ DATA_DIR: dir, CONFIRMAR_CORREO: '0', ...env }), almacen, ia: null, registro: { error() {}, warn() {} },
     crearBoletin: async sus => ({ id: `b${Math.random()}`, creado: new Date().toISOString(), ...sus, items: [], pregunta: null, modo: 'basico' }),
     enviarBoletin: async (b, s, e) => { enviados.push({ para: s.email, enlaces: e }); return { ok: true }; },
-    enviarAcceso: async () => ({ ok: true }),
+    enviarCodigo: async () => ({ ok: true }),
     pagina: () => '<!doctype html>', ...deps,
   });
   const srv = http.createServer(app).listen(0); await new Promise(r => srv.once('listening', r));
@@ -137,7 +137,7 @@ test('abrir en el navegador la dirección de baja en un clic lleva a la página 
   } finally { m.cerrar(); }
 });
 
-test('enlaces de acceso: como mucho 3 por correo y hora', async () => {
+test('códigos para entrar: como mucho 3 por correo y hora', async () => {
   const m = await montar();
   try {
     await alta(m.pedir, 'rep@hospitaldejove.com');

@@ -82,18 +82,20 @@ Recibes este correo porque te diste de alta con ${esc(sus.email)}.<br>Proyecto N
 }
 
 /** Correo breve con el enlace para entrar (cuando alguien intenta darse de alta con un correo ya suscrito). */
-export function componerAcceso(sus, enlaces, { hospital = '' } = {}) {
-  const asunto = 'Tu enlace para entrar en Nuberu';
+/** Código de 6 cifras para volver a entrar (cambiar preferencias) con un correo ya suscrito. */
+export function componerCodigo(sus, codigo, { base = null, hospital = '' } = {}) {
+  const asunto = 'Tu código para entrar en Nuberu';
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(asunto)}</title></head>
 <body style="margin:0;padding:0;background:${C.fondo}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.fondo}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid ${C.linea};border-radius:16px"><tr><td style="padding:22px 22px 18px">
-<img src="${esc(enlaces.base)}/correo/nuberu.png" width="48" height="42" alt="Nuberu" style="display:block;border:0;margin-bottom:10px">
-<div style="color:${C.cabecera};font:700 18px ${TITULO}">¡Hola de nuevo!</div>
-<div style="margin:8px 0 16px;color:${C.tinta};font:14px/1.55 ${FUENTE}">Alguien (seguramente tú) ha intentado darse de alta en Nuberu con ${esc(sus.email)}, que ya está suscrito. Desde este enlace puedes cambiar tu especialidad, tus temas o tu nivel, o darte de baja.</div>
-<a href="${esc(enlaces.preferencias)}" target="_blank" style="display:inline-block;padding:11px 18px;border-radius:12px;background:${C.boton};color:#ffffff;font:600 14px ${TITULO};text-decoration:none">Entrar en mis preferencias</a>
-<div style="margin-top:16px;color:${C.gris};font:12px/1.5 ${FUENTE}">Si no has sido tú, ignora este correo: no ha cambiado nada.${hospital ? `<br>Proyecto Nuberu · Piloto · ${esc(hospital)}` : ''}</div>
+${base ? `<img src="${esc(base)}/correo/nuberu.png" width="48" height="42" alt="Nuberu" style="display:block;border:0;margin-bottom:10px">` : ''}
+<div style="color:${C.cabecera};font:700 18px ${TITULO}">Tu código para entrar</div>
+<div style="margin:8px 0 14px;color:${C.tinta};font:14px/1.55 ${FUENTE}">Escríbelo en la web de Nuberu para entrar en las preferencias de ${esc(sus.email)}.</div>
+<div style="display:inline-block;padding:12px 20px;border-radius:12px;background:${C.fondo};color:${C.cabecera};font:700 30px/1 ${TITULO};letter-spacing:6px">${esc(codigo)}</div>
+<div style="margin-top:14px;color:${C.tinta};font:13px/1.5 ${FUENTE}">Caduca en 15 minutos y solo vale una vez.</div>
+<div style="margin-top:14px;color:${C.gris};font:12px/1.5 ${FUENTE}">Si no has sido tú, ignora este correo: no ha cambiado nada.${hospital ? `<br>Proyecto Nuberu · Piloto · ${esc(hospital)}` : ''}</div>
 </td></tr></table></td></tr></table></body></html>`;
-  const texto = `¡Hola de nuevo!\n\nAlguien (seguramente tú) ha intentado darse de alta en Nuberu con ${sus.email}, que ya está suscrito.\nEntra en tus preferencias: ${enlaces.preferencias}\n\nSi no has sido tú, ignora este correo: no ha cambiado nada.`;
+  const texto = `Tu código para entrar en Nuberu: ${codigo}\n\nEscríbelo en la web de Nuberu para entrar en las preferencias de ${sus.email}. Caduca en 15 minutos y solo vale una vez.\n\nSi no has sido tú, ignora este correo: no ha cambiado nada.`;
   return { asunto, html, texto };
 }
 
@@ -116,7 +118,8 @@ export function componerConfirmacion(sus, enlaces, { hospital = '' } = {}) {
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 /**
- * Devuelve enviar(boletin, suscripcion, enlaces) → { ok, id?, simulado?, error? } y enviar.acceso(suscripcion, enlaces).
+ * Devuelve enviar(boletin, suscripcion, enlaces) → { ok, id?, simulado?, error? }, enviar.confirmacion(suscripcion, enlaces)
+ * y enviar.codigo(suscripcion, codigo, base).
  * Nunca lanza. Con Resend, los correos salen de uno en uno (límite de peticiones por segundo) y se reintentan
  * los 429 y 5xx respetando retry-after; la clave de idempotencia evita duplicados al reintentar.
  */
@@ -154,6 +157,6 @@ export function crearEnvio({ resendKey, remitente, buzon, hospital, fetch = glob
 
   const boletin = async (b, sus, enlaces) => enviar(sus.email, componerCorreo(b, sus, enlaces, { hospital }), `boletin-${b.id}`, b.id);
   boletin.confirmacion = async (sus, enlaces) => enviar(sus.email, componerConfirmacion(sus, enlaces, { hospital }), `confirmar-${sus.id}-${Date.now()}`, `confirmar-${sus.id || 'x'}`);
-  boletin.acceso = async (sus, enlaces) => enviar(sus.email, componerAcceso(sus, enlaces, { hospital }), `acceso-${sus.id}-${Date.now()}`, `acceso-${sus.id || 'x'}`);
+  boletin.codigo = async (sus, codigo, base) => enviar(sus.email, componerCodigo(sus, codigo, { base, hospital }), `codigo-${sus.id}-${Date.now()}`, `codigo-${sus.id || 'x'}`);
   return boletin;
 }

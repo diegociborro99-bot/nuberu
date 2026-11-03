@@ -34,7 +34,7 @@ if (!config.urlPublica && !pruebas) console.warn('Aviso: sin NUBERU_URL, los cor
 const app = crearApp({
   config, almacen, ia,
   crearBoletin: (sus, { progreso }) => generar(sus, { progreso }),
-  enviarBoletin, enviarAcceso: enviarBoletin.acceso, enviarConfirmacion: enviarBoletin.confirmacion,
+  enviarBoletin, enviarCodigo: enviarBoletin.codigo, enviarConfirmacion: enviarBoletin.confirmacion,
   pagina: () => html,
   png: readFileSync(path.join(RAIZ, 'src', 'assets', 'nuberu-correo.png')),
 });

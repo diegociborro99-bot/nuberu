@@ -118,7 +118,7 @@ async function suscribirOnline() {
   btn.disabled = true; buzz(8); say('Un segundo, que te apunto…');
   try {
     const r = await api('POST', '/api/suscripciones', { email: S.email, consentimiento: true, prof: S.prof, especialidad: S.spec, temas: S.topics, nivel: S.level });
-    if (r.existente) { toast(r.mensaje); say('¡Ya nos conocíamos! Te he mandado un enlace a tu correo.'); wink(); buzz(10); return; }
+    if (r.existente) { abrirCodigo(S.email); return; }
     S.token = r.token; guardarToken(r.token); S.subscribed = true; S.boletin = null; S.confirmada = r.suscripcion.confirmada !== false;
     buzz([10, 30, 10, 30, 20]);
     if (r.trabajo) { S.generando = { fase: 'cola' }; seguirTrabajo(r.trabajo); }
@@ -127,6 +127,53 @@ async function suscribirOnline() {
   } catch (e) { toast(e.message); shake(); buzz(30); say('Uy, no he podido apuntarte. Prueba otra vez.'); }
   finally { btn.disabled = false; }
 }
+
+/* ---------- volver a entrar con un código (correo ya suscrito) ---------- */
+/** Pregunta al servidor por el correo: si ya está suscrito, le llega un código y se pasa a escribirlo. Devuelve true en ese caso. */
+async function accesoOnline(email) {
+  const r = await api('POST', '/api/acceso', { email });
+  if (!r.existente) return false;
+  abrirCodigo(email);
+  return true;
+}
+function abrirCodigo(email) {
+  S.email = email; S.codigoPara = email; forced = null;
+  $('#sub-code').innerHTML = `Te he enviado un código de 6 cifras a <b>${esc(email)}</b>. Escríbelo para entrar en tus preferencias.`;
+  $('#codigo').value = ''; $('#codeField').classList.remove('error');
+  $('#codeHint').classList.remove('err'); $('#codeHint').textContent = CODE_HINT;
+  go('code'); wink(); buzz(10);
+  setTimeout(() => say('¡Ya nos conocíamos! Te he mandado un código al correo.'), 380);
+  setTimeout(() => { if (S.step === 'code') $('#codigo').focus({ preventScroll: true }); }, 750);
+}
+const CODE_HINT = $('#codeHint').textContent;
+function falloCodigo(msg) {
+  const f = $('#codeField'); f.classList.remove('error'); void f.offsetWidth; f.classList.add('error');
+  $('#codeHint').textContent = msg; $('#codeHint').classList.add('err'); shake(); buzz(30);
+}
+$('#codigo').addEventListener('input', () => { $('#codeField').classList.remove('error'); $('#codeHint').classList.remove('err'); $('#codeHint').textContent = CODE_HINT; });
+$('#p-code').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#p-code button[type=submit]'); if (btn.disabled) return;
+  const codigo = $('#codigo').value.replace(/\D/g, '');
+  if (codigo.length !== 6) { falloCodigo('El código tiene 6 cifras: cópialo del correo.'); say('Son 6 cifras, mira el correo.'); return; }
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/acceso/verificar', { email: S.codigoPara, codigo });
+    S.token = r.token; guardarToken(r.token);
+    const d = await api('GET', '/api/suscripcion');
+    aplicarSuscripcion(d.suscripcion); S.boletin = d.boletin;
+    $('#codigo').blur(); go('prefs');
+    happy(); hop(); buzz([10, 30, 10]);
+    setTimeout(() => say('¡Hola de nuevo! Cambia lo que quieras: se guarda al momento.'), 380);
+  } catch (err) { falloCodigo(err.message); say('Ese código no me vale.'); }
+  finally { btn.disabled = false; }
+});
+$('#codeResend').addEventListener('click', async () => {
+  buzz(8);
+  try { await api('POST', '/api/acceso', { email: S.codigoPara }); toast('Te he enviado un código nuevo. El anterior ya no vale.'); }
+  catch (err) { toast(err.message); }
+});
+$('#codeOther').addEventListener('click', () => { buzz(6); go('email'); say('¿Con qué correo entramos?'); });
 
 /** ¿Las preferencias actuales son distintas de las del último boletín? Entonces «Ver el próximo boletín» genera uno nuevo. */
 function boletinDesfasado() {

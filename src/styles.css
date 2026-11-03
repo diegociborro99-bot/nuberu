@@ -159,6 +159,10 @@ h2{font:700 clamp(21px,1.9vw + 10px,30px)/1.15 'Poppins',sans-serif;color:var(--
 .field>svg{flex:0 0 20px;width:20px;height:20px;color:var(--blue)}
 .field input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;color:var(--head);height:100%}
 .field input::placeholder{color:var(--faint)}
+.code-links{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:8px}
+.code-links .link{padding:8px 6px}
+#codigo{letter-spacing:.12em}
+#codigo::placeholder{letter-spacing:0}
 .consent{display:flex;align-items:flex-start;gap:10px;margin:14px auto 0;max-width:520px;font-size:13px;line-height:1.45;color:var(--muted);cursor:pointer;text-align:left}
 .consent input{position:absolute;opacity:0;width:1px;height:1px}
 .consent .box{flex:0 0 22px;width:22px;height:22px;border-radius:7px;border:1.6px solid var(--line2);background:var(--surf);display:grid;place-items:center;transition:all .3s var(--spring);margin-top:-1px}
