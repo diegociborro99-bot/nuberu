@@ -18,13 +18,13 @@ async function hasta(fn, ms = 3000) { const fin = Date.now() + ms; while (Date.n
 async function montar(env = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-c-'));
   const almacen = crearAlmacen(path.join(dir, 'n.json'));
-  const boletines = [], confirmaciones = [];
+  const boletines = [], confirmaciones = [], codigos = [];
   const app = crearApp({
     config: leerConfig({ DATA_DIR: dir, ...env }), almacen, ia: null, registro: { error() {}, warn() {} },
     crearBoletin: async sus => ({ id: `b${Date.now()}${Math.random()}`, creado: new Date().toISOString(), ...sus, items: [], pregunta: null, modo: 'basico' }),
     enviarBoletin: async (b, s, e) => { boletines.push({ id: b.id, para: s.email, enlaces: e }); return { ok: true }; },
     enviarConfirmacion: async (s, e) => { confirmaciones.push({ para: s.email, enlaces: e }); return { ok: true }; },
-    enviarAcceso: async () => ({ ok: true }), pagina: () => '<!doctype html>',
+    enviarCodigo: async (s, codigo) => { codigos.push({ para: s.email, codigo }); return { ok: true }; }, pagina: () => '<!doctype html>',
   });
   const srv = http.createServer(app).listen(0); await new Promise(r => srv.once('listening', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -32,7 +32,7 @@ async function montar(env = {}) {
     const r = await fetch(base + ruta, { method: metodo, headers: { 'content-type': 'application/json', ...cabeceras }, body: cuerpo && JSON.stringify(cuerpo) });
     return { status: r.status, datos: await r.json() };
   };
-  return { pedir, boletines, confirmaciones, almacen, base, cerrar: () => { srv.close(); rmSync(dir, { recursive: true, force: true }); } };
+  return { pedir, boletines, confirmaciones, codigos, almacen, base, cerrar: () => { srv.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 const trabajo = (m, id, t) => hasta(async () => { const d = (await m.pedir(`/api/trabajos/${id}`, { cabeceras: { 'x-nuberu-token': t } })).datos; return d.estado !== 'en-curso' && d; });
 
@@ -70,14 +70,14 @@ test('confirmar: se marca confirmada y se envía el boletín ya preparado, una s
   } finally { m.cerrar(); }
 });
 
-test('alta repetida sin confirmar: se reenvía la confirmación, sin dar el token', async () => {
+test('alta repetida sin confirmar: se envía un código a ese correo (al escribirlo, confirma), sin dar el token', async () => {
   const m = await montar();
   try {
     const r = (await m.pedir('/api/suscripciones', { metodo: 'POST', cuerpo: { ...ALTA, email: 'c@hospitaldejove.com' } })).datos;
     await trabajo(m, r.trabajo, r.token);
     const d = await m.pedir('/api/suscripciones', { metodo: 'POST', cuerpo: { ...ALTA, email: 'c@hospitaldejove.com' } });
-    assert.equal(d.status, 202); assert.equal(d.datos.token, undefined); assert.match(d.datos.mensaje, /confirm/i);
-    await hasta(() => m.confirmaciones.length === 2);
+    assert.equal(d.status, 202); assert.equal(d.datos.token, undefined); assert.match(d.datos.mensaje, /código/i);
+    assert.equal(m.codigos.length, 1);
   } finally { m.cerrar(); }
 });
 

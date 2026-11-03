@@ -118,7 +118,7 @@ async function suscribirOnline() {
   btn.disabled = true; buzz(8); say('Un segundo, que te apunto…');
   try {
     const r = await api('POST', '/api/suscripciones', { email: S.email, consentimiento: true, prof: S.prof, especialidad: S.spec, temas: S.topics, nivel: S.level });
-    if (r.existente) { toast(r.mensaje); say('¡Ya nos conocíamos! Te he mandado un enlace a tu correo.'); wink(); buzz(10); return; }
+    if (r.existente) { abrirCodigo(S.email); return; }
     S.token = r.token; guardarToken(r.token); S.subscribed = true; S.boletin = null; S.confirmada = r.suscripcion.confirmada !== false;
     buzz([10, 30, 10, 30, 20]);
     if (r.trabajo) { S.generando = { fase: 'cola' }; seguirTrabajo(r.trabajo); }
@@ -127,6 +127,53 @@ async function suscribirOnline() {
   } catch (e) { toast(e.message); shake(); buzz(30); say('Uy, no he podido apuntarte. Prueba otra vez.'); }
   finally { btn.disabled = false; }
 }
+
+/* ---------- volver a entrar con un código (correo ya suscrito) ---------- */
+/** Pregunta al servidor por el correo: si ya está suscrito, le llega un código y se pasa a escribirlo. Devuelve true en ese caso. */
+async function accesoOnline(email) {
+  const r = await api('POST', '/api/acceso', { email });
+  if (!r.existente) return false;
+  abrirCodigo(email);
+  return true;
+}
+function abrirCodigo(email) {
+  S.email = email; S.codigoPara = email; forced = null;
+  $('#sub-code').innerHTML = `Te he enviado un código de 6 cifras a <b>${esc(email)}</b>. Escríbelo para entrar en tus preferencias.`;
+  $('#codigo').value = ''; $('#codeField').classList.remove('error');
+  $('#codeHint').classList.remove('err'); $('#codeHint').textContent = CODE_HINT;
+  go('code'); wink(); buzz(10);
+  setTimeout(() => say('¡Ya nos conocíamos! Te he mandado un código al correo.'), 380);
+  setTimeout(() => { if (S.step === 'code') $('#codigo').focus({ preventScroll: true }); }, 750);
+}
+const CODE_HINT = $('#codeHint').textContent;
+function falloCodigo(msg) {
+  const f = $('#codeField'); f.classList.remove('error'); void f.offsetWidth; f.classList.add('error');
+  $('#codeHint').textContent = msg; $('#codeHint').classList.add('err'); shake(); buzz(30);
+}
+$('#codigo').addEventListener('input', () => { $('#codeField').classList.remove('error'); $('#codeHint').classList.remove('err'); $('#codeHint').textContent = CODE_HINT; });
+$('#p-code').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#p-code button[type=submit]'); if (btn.disabled) return;
+  const codigo = $('#codigo').value.replace(/\D/g, '');
+  if (codigo.length !== 6) { falloCodigo('El código tiene 6 cifras: cópialo del correo.'); say('Son 6 cifras, mira el correo.'); return; }
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/acceso/verificar', { email: S.codigoPara, codigo });
+    S.token = r.token; guardarToken(r.token);
+    const d = await api('GET', '/api/suscripcion');
+    aplicarSuscripcion(d.suscripcion); S.boletin = d.boletin;
+    $('#codigo').blur(); go('prefs');
+    happy(); hop(); buzz([10, 30, 10]);
+    setTimeout(() => say('¡Hola de nuevo! Cambia lo que quieras: se guarda al momento.'), 380);
+  } catch (err) { falloCodigo(err.message); say('Ese código no me vale.'); }
+  finally { btn.disabled = false; }
+});
+$('#codeResend').addEventListener('click', async () => {
+  buzz(8);
+  try { await api('POST', '/api/acceso', { email: S.codigoPara }); toast('Te he enviado un código nuevo. El anterior ya no vale.'); }
+  catch (err) { toast(err.message); }
+});
+$('#codeOther').addEventListener('click', () => { buzz(6); go('email'); say('¿Con qué correo entramos?'); });
 
 /** ¿Las preferencias actuales son distintas de las del último boletín? Entonces «Ver el próximo boletín» genera uno nuevo. */
 function boletinDesfasado() {
@@ -201,7 +248,7 @@ function renderPreviewReal(cuantas) {
   const nEsp = b.items.filter(n => n.grupo === 'especialidad').length, esp = esc(nice(b.especialidad));
   const sig = Math.min(k, fin + porPag), rango = fin + 1 === sig ? `${sig}` : `${fin + 1}–${sig}`;
   sc.innerHTML = `<div class="notch"></div>
-    <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal <i class="estrella${S.estrellas ? '' : ' vacia'}" title="Una estrella por cada semana que abres tu boletín">★ ${S.estrellas}</i></b><span>${fechaBoletin(b.creado)}</span></div></div>
+    <div class="ml-top"><div class="ml-head">${MINI_CLOUD}<div><b>Nuberu semanal <i class="estrella${S.estrellas ? '' : ' vacia'}" title="Una estrella por cada semana que abres tu boletín">★ ${S.estrellas}</i></b><span>${fechaBoletin(b.creado)}</span></div>${(b.fechas || []).length ? `<button type="button" class="ml-cal" data-act="fechas" aria-label="Fechas para ti: ${b.fechas.length}">${ICON.cal}${b.fechas.length}<em>${b.fechas.length === 1 ? 'fecha' : 'fechas'}</em></button>` : ''}</div>
     <div class="ml-hi">¡Hola! Esta semana te traigo <b>${k} novedades</b>${nEsp < k ? `: ${nEsp} de ${esp} y ${k - nEsp} de tus temas.` : ` de ${esp}.`}</div>
     <div class="ml-tags"><span>Nivel: ${LEVELS[b.nivel].n}</span>${b.temas.slice(0, 1).map(x => `<span class="o">${esc(x)}</span>`).join('')}${b.temas.length > 1 ? `<span class="o">+${b.temas.length - 1} temas</span>` : ''}</div></div>
     <div class="ml-list real">${b.items.slice(ini, fin).map((n, j) => `<div class="news" role="button" tabindex="0" data-leer="${ini + j}" aria-label="Leer: ${esc(n.titular)}">
@@ -214,6 +261,9 @@ function renderPreviewReal(cuantas) {
       <button type="button" data-act="down" ${S.level === 0 ? 'disabled style="opacity:.5"' : ''}>${ICON.down}Más sencillo</button>
       <button type="button" class="o" data-act="add">${ICON.plus}Añadir tema</button></div>
     <div class="ml-foot">${b.modo === 'ia' ? 'Resúmenes generados con IA a partir de las fuentes enlazadas.' : 'Esta semana, textos de las fuentes sin resumir.'}<br class="largo"> <button type="button" data-act="unsub">Darte de baja</button></div></div>`;
+  // si la cabecera no da para todo, el botón de fechas se queda en icono y número (la fecha del boletín no se parte)
+  const cab = $('#screen .ml-head > div'), cal = $('#screen .ml-cal');
+  if (cal && cab && cab.scrollWidth > cab.clientWidth + 1) cal.classList.add('corta');
   // solo noticias enteras: si no caben todas a tamaño de lectura (móvil), se pinta de nuevo con las que caben
   const lista = $('#screen .ml-list'), entra = c => c.offsetTop + c.offsetHeight <= lista.clientHeight + 1;
   const caben = $$('.news', lista).filter(entra).length;
@@ -246,6 +296,27 @@ function abrirNoticia(n) {
     <h3 id="t-nota">${esc(n.titular)}</h3><p class="cuerpo">${esc(n.resumen)}</p>
     ${n.sinIA ? '<p class="fine">Texto original de la fuente, sin resumir.</p>' : `<p class="fine">Resumen generado con IA a partir de la fuente, a nivel ${LEVELS[S.boletin ? S.boletin.nivel : S.level].n}. Nuberu informa, no prescribe.</p>`}
     <div class="row">${u ? `<a class="btn primary" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Leer la fuente original</a>` : ''}<button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
+  buzz(6); openOverlay('nota');
+}
+/* ---------- fechas para ti ---------- */
+const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+const TIPO_FECHA = { congreso: 'Congreso', jornada: 'Jornada', plazo: 'Plazo', norma: 'Norma', 'dia-mundial': 'Día mundial', curso: 'Curso', oposicion: 'Oposiciones', otro: 'Fecha' };
+function rotuloFecha({ inicio, fin }) {
+  const p = iso => iso.split('-').map(Number), [y, m, d] = p(inicio), este = new Date().getFullYear(), anio = a => (a !== este ? ` ${a}` : '');
+  if (!fin || fin === inicio) return `${d} ${MES_CORTO[m - 1]}${anio(y)}`;
+  const [y2, m2, d2] = p(fin);
+  return m === m2 && y === y2 ? `${d}–${d2} ${MES_CORTO[m - 1]}${anio(y)}` : `${d} ${MES_CORTO[m - 1]} – ${d2} ${MES_CORTO[m2 - 1]}${anio(y2)}`;
+}
+function abrirFechas() {
+  const fs = ((S.boletin && S.boletin.fechas) || []).filter(f => enlaceSeguro(f.url));
+  if (!fs.length) { say('Esta semana no tengo fechas para ti.'); return; }
+  $('#notaSheet').innerHTML = `<div class="nm"><span class="tag">${ICON.cal}Fechas para ti</span><span>Según tu especialidad y tus temas</span></div>
+    <h3 id="t-nota">Lo que viene en las próximas semanas</h3>
+    <ul class="fechas">${fs.map(f => `<li><div class="fd">${esc(rotuloFecha(f))}</div><div class="fx"><em>${esc(TIPO_FECHA[f.tipo] || 'Fecha')}${f.lugar ? ` · ${esc(f.lugar)}` : ''}</em>
+      <b>${esc(f.titulo)}</b>${f.porQue ? `<p>${esc(f.porQue)}</p>` : ''}
+      <div class="fl"><a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Ver la fuente</a><a href="/api/fechas/${esc(f.id)}.ics">Añadir al calendario</a></div></div></li>`).join('')}</ul>
+    <p class="fine">Comprobadas en su fuente. Confírmalas siempre en la web del organizador.</p>
+    <div class="row"><button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
   buzz(6); openOverlay('nota');
 }
 async function abrirPregunta(id) {

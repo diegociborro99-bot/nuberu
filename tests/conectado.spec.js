@@ -17,7 +17,8 @@ const enlace = (txt, etiqueta) => txt.match(new RegExp(`${etiqueta}: (\\S+)`))[1
 test('demo conectada de principio a fin', async ({ page, request }, info) => {
   const correo = `e2e.${info.project.name}.${info.repeatEachIndex}.${Date.now()}@hospitaldejove.com`; // único: repetir la prueba no choca con un alta anterior
   const errores = [];
-  page.on('console', m => m.type() === 'error' && errores.push(m.text()));
+  // el código equivocado que la prueba escribe a propósito devuelve 400, y el navegador lo anota en la consola: no cuenta
+  page.on('console', m => m.type() === 'error' && !(m.location().url || '').endsWith('/api/acceso/verificar') && errores.push(m.text()));
   page.on('pageerror', e => errores.push(String(e)));
   const esperar = ms => page.waitForTimeout(ms);
   const sinProblemas = async paso => expect.soft(await revisar(page, paso), `maquetación: ${paso}`).toEqual([]);
@@ -56,6 +57,20 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await page.click('#screen [data-act=mas]'); await esperar(500);
     await expect(page.locator('#screen .ml-more')).toContainText(/de 10|Volver al principio/);
     expect(await page.locator('#screen .news b').first().textContent()).not.toBe(primero);
+  });
+
+  await test.step('fechas para ti: botón en el boletín, hoja con la lista y «Añadir al calendario»', async () => {
+    await expect(page.locator('#screen .ml-cal')).toHaveAttribute('aria-label', /^Fechas para ti: \d+$/);
+    await page.click('#screen .ml-cal'); await esperar(500);
+    await expect(page.locator('#nota')).toHaveClass(/on/);
+    expect(await page.locator('#nota .fechas li').count()).toBeGreaterThanOrEqual(2);
+    await expect(page.locator('#nota .fechas li').first()).toContainText('Jornada de prueba');
+    expect(await page.evaluate(() => { const r = document.querySelector('#notaSheet').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), 'la hoja cabe').toBe(true);
+    const ics = await page.locator('#nota .fechas a[href$=".ics"]').first().getAttribute('href');
+    const r = await request.get(ics);
+    expect(r.headers()['content-type']).toMatch(/text\/calendar/);
+    expect(await r.text()).toMatch(/BEGIN:VEVENT[\s\S]*SUMMARY:Jornada de prueba/);
+    await page.keyboard.press('Escape'); await esperar(400);
   });
 
   await test.step('lectura de una noticia y pregunta relámpago', async () => {
@@ -111,6 +126,8 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect(page.locator('#t-done')).toHaveText('Suscripción confirmada');
     await llega('Nuberu ·');
     txt = ultimoCorreo(correo);
+    expect(txt, 'el boletín por correo trae las fechas').toContain('Fechas que vienen');
+    expect(txt).toMatch(/Añadir al calendario: \S+\/api\/fechas\/[a-f0-9]{12}\.ics/);
   });
   const token = new URL(enlace(txt, 'Más complejo')).searchParams.get('t');
   const suscripcion = async () => (await (await request.get(`/api/suscripcion?t=${token}`)).json()).suscripcion;
@@ -142,17 +159,22 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     await expect.poll(async () => (await suscripcion()).activa).toBe(true);
   });
 
-  await test.step('alta con un correo ya suscrito: no entra en la cuenta; se envía un enlace a ese correo', async () => {
+  await test.step('volver a entrar con el mismo correo: llega un código y, al escribirlo, se entra en las preferencias', async () => {
+    const antes = await suscripcion();
     await page.click('#restart'); await esperar(1300);
-    await page.fill('#email', correo); await page.click('#consentWrap .box');
+    await page.fill('#email', correo);
     await page.click('#p-email button[type=submit]'); await esperar(1300);
-    await page.fill('#q', 'cardio'); await page.press('#q', 'Enter'); await esperar(1500);
-    await page.click('#toLevel'); await esperar(1300);
-    await page.click('#subscribe'); await esperar(800);
-    await expect(page.locator('#app')).toHaveAttribute('data-step', 'level');
-    await expect(page.locator('#toastText')).toContainText('enlace');
-    await expect.poll(() => { try { return ultimoCorreo(correo).includes('Asunto: Tu enlace para entrar en Nuberu'); } catch { return false; } }).toBe(true);
-    expect((await suscripcion()).especialidad, 'no ha cambiado nada').not.toBe('Cardiología');
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'code');
+    await expect(page.locator('#sub-code')).toContainText(correo);
+    await sinProblemas('código por correo');
+    await expect.poll(() => { try { return ultimoCorreo(correo).includes('Asunto: Tu código para entrar en Nuberu'); } catch { return false; } }, { message: 'correo con el código' }).toBe(true);
+    const codigo = ultimoCorreo(correo).match(/Tu código para entrar en Nuberu: (\d{6})/)[1];
+    await page.fill('#codigo', codigo === '000000' ? '111111' : '000000'); await page.click('#p-code button[type=submit]');
+    await expect(page.locator('#codeHint')).toContainText(/incorrecto/i);
+    await page.fill('#codigo', codigo); await page.click('#p-code button[type=submit]');
+    await expect(page.locator('#app')).toHaveAttribute('data-step', 'prefs');
+    await esperar(800); await sinProblemas('preferencias tras el código');
+    expect(await suscripcion(), 'volver a entrar no cambia nada').toEqual(antes);
   });
 
   expect(errores, 'errores en la consola').toEqual([]);

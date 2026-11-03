@@ -37,7 +37,7 @@ th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--borde);whi
 </section>
 </main><script>
 const $ = s => document.querySelector(s), salida = $('#salida');
-const TAREAS = { filtrar: 'Lista corta', seleccionar: 'Elegir noticias', resumir: 'Resumir' }, GAMAS = { ligero: 'Ligera', intermedio: 'Intermedia', potente: 'Potente' };
+const TAREAS = { filtrar: 'Lista corta', seleccionar: 'Elegir noticias', resumir: 'Resumir', fechas: 'Buscar fechas' }, GAMAS = { ligero: 'Ligera', intermedio: 'Intermedia', potente: 'Potente' };
 const eur = (v, c) => { const x = v * c, d = Math.abs(x) >= 1 ? 2 : 4; return x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: d, maximumFractionDigits: d }); };
 const usd = v => '$' + v.toLocaleString('es-ES', { maximumFractionDigits: 4 });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

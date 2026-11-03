@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { componerCorreo, componerAcceso, crearEnvio } from '../../server/boletin/correo.mjs';
+import { componerCorreo, crearEnvio } from '../../server/boletin/correo.mjs';
 
 const base = 'https://nuberu.example.org', t = 'TOKEN123';
 const web = `${base}/?t=${t}`;
@@ -104,15 +104,12 @@ test('envío con Resend: los correos salen de uno en uno', async () => {
   assert.equal(maximo, 1);
 });
 
-test('enlace de acceso: correo breve con el enlace a las preferencias', async () => {
-  const c = componerAcceso(sus, enlaces, {});
-  assert.match(c.asunto, /enlace/i);
-  assert.ok(c.html.includes(enlaces.preferencias.replace(/&/g, '&amp;')));
-  assert.ok(c.texto.includes(enlaces.preferencias));
+test('código para entrar: sale por Resend a ese correo, con el código en el texto', async () => {
   const llamadas = [];
   const fetch = async (url, op) => { llamadas.push(JSON.parse(op.body)); return new Response(JSON.stringify({ id: 'a1' })); };
-  assert.equal((await crearEnvio({ resendKey: 'k', remitente: 'Nuberu <n@shiftia.es>', fetch }).acceso(sus, enlaces)).ok, true);
+  assert.equal((await crearEnvio({ resendKey: 'k', remitente: 'Nuberu <n@shiftia.es>', fetch }).codigo(sus, '048213', 'https://nuberu.test')).ok, true);
   assert.deepEqual(llamadas[0].to, [sus.email]);
+  assert.match(llamadas[0].text, /048213/);
 });
 
 test('plantilla: el aviso de «sin resumir» depende de las noticias, no del modo', () => {

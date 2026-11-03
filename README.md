@@ -12,8 +12,9 @@ Este repositorio contiene la **demo que funciona de verdad**: la interfaz de alt
 2. **Nuberu busca** en PubMed, organismos oficiales, revistas médicas, prensa sanitaria y, para los temas no laborales, medios de referencia (ver [Fuentes](#fuentes)).
 3. **Filtra y resume**: la IA elige 10 noticias respetando la regla del 50 % (5 de la especialidad y 5 repartidas entre tus temas; sin temas, las 10 de la especialidad) y las resume en español al nivel elegido, solo con lo que dice la fuente. Cada tarea la hace el modelo justo para ella (ver [Costes](#costes)).
 4. **Te llega el boletín** al correo (y lo ves al momento en el móvil de la vista previa): con la pregunta relámpago, los botones **Más complejo**, **Más sencillo** y **Añadir tema**, y la baja en un clic. Cada semana que lo abres ganas una **estrella** (la insignia naranja de la nube); solo la ves tú.
-5. **Tú decides**: los botones del correo cambian tus preferencias de verdad. En la web, **Ver el próximo boletín** genera la siguiente entrega con los cambios, para enseñar en directo cómo se adapta.
-6. **Cada lunes a las 8:00** (hora de Madrid) llega el boletín de la semana a todas las suscripciones activas y confirmadas, sin intervención. Se prepara de madrugada en lote, a mitad de precio. Quien ya recibió uno esa semana (al darse de alta o al confirmar) no recibe otro.
+5. **Fechas para ti**: Nuberu deduce quién eres por tu especialidad (por ejemplo, «Cardiología» en Medicina es un cardiólogo) y busca las fechas que te importan: congresos de tus sociedades científicas y sus plazos, convocatorias, oposiciones, normas que entran en vigor, días mundiales y cursos. También busca las de tus temas. Salen en el boletín (botón «📅 N fechas» en la web y «Fechas que vienen» en el correo), con su fuente y «Añadir al calendario».
+6. **Tú decides**: los botones del correo cambian tus preferencias de verdad. Para volver a entrar, pon tu correo en la web: si ya estás suscrito, te llega un **código de 6 cifras** y, al escribirlo, entras en tus preferencias. En la web, **Ver el próximo boletín** genera la siguiente entrega con los cambios, para enseñar en directo cómo se adapta.
+7. **Cada lunes a las 8:00** (hora de Madrid) llega el boletín de la semana a todas las suscripciones activas y confirmadas, sin intervención. Se prepara de madrugada en lote, a mitad de precio. Quien ya recibió uno esa semana (al darse de alta o al confirmar) no recibe otro.
 
 Mientras se genera, la nube cuenta en qué paso va (buscando, eligiendo, resumiendo, enviando). Lo que más tarda es la IA: cuenta con alrededor de un minuto.
 
@@ -53,7 +54,7 @@ Para trabajar solo en la interfaz, sin servidor: `npm run dev` (http://localhost
 | `NUBERU_ADMIN_USUARIO`, `NUBERU_ADMIN_CONTRASENA` | Recomendadas | Usuario (por defecto `admin`) y contraseña (8 caracteres o más) del panel de gasto. Con ellas aparece el botón «Administrador» en el pie de la web; sin contraseña, no hay panel |
 | `NUBERU_ADMIN_HORAS` | No | Horas que dura la sesión del panel (por defecto 8) |
 | `NUBERU_MODELO_LIGERO`, `NUBERU_MODELO_INTERMEDIO`, `NUBERU_MODELO_POTENTE` | No | Modelo de cada gama. Por defecto `claude-haiku-5-5`, `claude-sonnet-5-5` y `claude-opus-5-5` |
-| `NUBERU_ESFUERZO_SELECCION`, `NUBERU_ESFUERZO_RESUMEN` | No | Esfuerzo de razonamiento (`low`, `medium`, `high`…). Por defecto `medium`; `low` es más rápido y barato |
+| `NUBERU_ESFUERZO_SELECCION`, `NUBERU_ESFUERZO_RESUMEN`, `NUBERU_ESFUERZO_FECHAS` | No | Esfuerzo de razonamiento (`low`, `medium`, `high`…). Por defecto `medium`; `low` es más rápido y barato |
 | `NUBERU_ENVIO_SEMANAL` | No | `0` desactiva el envío automático de los lunes. Necesita `NUBERU_URL`. En el modo pruebas está apagado salvo con `1` |
 | `NUBERU_HORA_PREPARAR`, `NUBERU_HORA_ENVIO` | No | Hora (de Madrid) a la que se empiezan a preparar los boletines del lunes y a la que salen. Por defecto 4 y 8 |
 | `NUBERU_EUR_POR_USD` | No | Cambio para mostrar en euros el gasto del panel (por defecto 0,9) |
@@ -112,6 +113,7 @@ server/
   boletin/modelos.mjs   reparto de tareas entre gamas de modelo, tarifas y coste de cada llamada
   boletin/ia.mjs        Claude: lista corta, elección y resúmenes (salidas estructuradas, escalado, caché de prompts)
   boletin/lote.mjs      peticiones en lote (Message Batches, a mitad de precio) con hora límite
+  boletin/fechas.mjs    fechas para ti: grupos, comprobación de cada fecha en su fuente, agenda compartida y calendario (.ics)
   boletin/generar.mjs   orquesta el boletín por pasos, comparte lo caro y aplica el plan B
   boletin/correo.mjs    plantilla del correo y envío con Resend
   pruebas.mjs           modo pruebas: fuentes de muestra e IA simulada
@@ -123,6 +125,8 @@ tests/                  pruebas unitarias (node:test) y de extremo a extremo (Pl
 
 - **Todo enlazado.** El enlace a la fuente lo pone el código, nunca la IA. La IA solo puede elegir entre los candidatos que le da el código, y el código valida la elección (ids, cupos y regla del 50 %) y rellena los huecos.
 - **Solo lo que dice la fuente.** El resumen se basa únicamente en el texto de la fuente. El texto se trata como material, no como instrucciones. Nuberu informa, no prescribe.
+- **Fechas comprobadas.** Una fecha solo se acepta si la IA abrió la página de la fuente y la frase con esa fecha aparece tal cual en ella; si no, se descarta. Solo se guardan fechas futuras de los próximos 12 meses, siempre con su enlace. Si la búsqueda web falla o está desactivada en la organización de Anthropic, el boletín sale igual, sin fechas.
+- **Entrar con un código.** El código de 6 cifras llega al correo, vale una vez, caduca en 15 minutos y admite 5 intentos; como mucho se envían 3 por hora. Quien solo conoce un correo ajeno no puede entrar en su cuenta.
 - **Lo caro, una vez.** Cada resumen se genera una vez por artículo y nivel, aunque salga en muchos boletines; la lista corta, una vez por grupo y semana; la elección, una vez por perfil y semana (vale para los tres niveles).
 - **Gasto a la vista, solo para quien administra.** Cada llamada a la IA anota lo que cuesta y cada boletín guarda el suyo; el panel de gasto (botón «Administrador», con usuario y contraseña, sesión con caducidad y límite de intentos) lo suma por día, tarea y gama. La API pública no enseña el coste.
 - **Datos mínimos.** A la IA solo le llegan la especialidad, los temas, el nivel y los textos de las fuentes; nunca el correo de nadie. El correo solo lo conocen el servidor y el proveedor de envío.
@@ -183,6 +187,7 @@ Cada tarea va a la gama de modelo que necesita (`server/boletin/modelos.mjs`):
 | Elegir las 10 noticias y la pregunta relámpago | Intermedia (`claude-sonnet-5-5`) | Criterio editorial; una vez por perfil y semana |
 | Resúmenes Chaparrón de noticias clínicas | Intermedia | Datos clave y aplicación práctica |
 | Resúmenes Tormenta de noticias clínicas | Potente (`claude-opus-5-5`) | Cifras, intervalos y limitaciones: donde un error cuesta más |
+| Buscar las fechas de cada especialidad y tema (búsqueda y lectura web) | Intermedia | Una vez por grupo cada 4 semanas, compartida por todos; las búsquedas web cuestan 10 $ por cada 1000 |
 
 Si una gama rechaza la petición o responde mal, la tarea pasa a la siguiente (salvo con la clave mal). Además:
 

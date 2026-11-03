@@ -31,6 +31,17 @@ export function modoPruebas() {
         ...Object.entries(cupos.temas).flatMap(([t, n]) => candidatos.temas[t].slice(0, n).map(a => ({ id: a.id, grupo: t })))];
       return { seleccion: sel, pregunta: { id: sel[0].id, enunciado: '¿Qué tipo de documento es la primera noticia?', opciones: ['Un estudio', 'Una receta', 'Una ley'], correcta: 0, explicacion: 'Lo indica la propia fuente.' } };
     },
+    // fechas de ejemplo dentro de 2 y 5 semanas, con su «página» para que pasen la comprobación como las reales
+    investigarFechas: async ({ quien }) => {
+      const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      const en = dias => { const d = new Date(Date.now() + dias * 864e5); return { iso: d.toISOString().slice(0, 10), texto: `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} de ${d.getUTCFullYear()}` }; };
+      const a = en(14), b = en(35), url = `https://ejemplo.invalid/fechas/${encodeURIComponent(quien.nombre)}`;
+      const pagina = `Jornada de prueba de ${quien.nombre}: el ${a.texto}. Plazo de inscripción en el curso de prueba hasta el ${b.texto}.`;
+      return { paginas: new Map([[url.replace(/^https:\/\//, ''), pagina]]), propuesta: { fechas: [
+        { titulo: `Jornada de prueba de ${quien.nombre}`, tipo: 'jornada', inicio: a.iso, fin: '', lugar: 'Gijón', organiza: 'Nuberu', url, cita: `el ${a.texto}`, porQue: 'Fecha de ejemplo del modo pruebas.' },
+        { titulo: `Plazo del curso de prueba (${quien.nombre})`, tipo: 'plazo', inicio: b.iso, fin: '', lugar: 'online', organiza: 'Nuberu', url, cita: `hasta el ${b.texto}`, porQue: 'Fecha de ejemplo del modo pruebas.' },
+      ] } };
+    },
     resumir: async (a, nivel) => { await espera(60); return { titular: `Prueba: ${a.titulo}`.slice(0, 90), resumen: `Resumen de prueba al nivel ${NIVEL[nivel]}. ${a.resumen.slice(0, 120 * (nivel + 1))}`, minutos: nivel + 1, suficiente: true }; },
   };
   return { catalogo, fuentes: { catalogo, buscarPubmed, leerFeed }, ia };

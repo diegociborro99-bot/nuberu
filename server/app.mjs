@@ -1,13 +1,14 @@
 // Servidor HTTP de Nuberu (sin framework): sirve la página y la API de suscripción, genera los boletines
 // en segundo plano (con una cola para no saturar PubMed ni la IA) y aplica los límites de la demo pública.
-import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto';
-import { validarAlta, validarCambios, ErrorHttp } from './validacion.mjs';
+import { randomUUID, randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
+import { validarAlta, validarCambios, validarCorreo, ErrorHttp } from './validacion.mjs';
 import { semanaISO } from './semana.mjs';
 import { enlaces } from './enlaces.mjs';
 import { informeCostes } from './costes.mjs';
 import { paginaAdmin } from './admin.mjs';
+import { calendario } from './boletin/fechas.mjs';
 
-const MAX_CUERPO = 16 * 1024, HORA = 3600e3;
+const MAX_CUERPO = 16 * 1024, HORA = 3600e3, CODIGO_MIN = 15, CODIGO_INTENTOS = 5;
 const SEGURIDAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');   // 1×1 transparente
 // sin NUBERU_URL, solo se usa el Host de la petición si es local o de red privada (pruebas en el portátil o la wifi)
@@ -36,8 +37,8 @@ const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...
 // usuario y contraseña del panel: misma forma Unicode (una «ñ» puede llegar como un carácter o como n + tilde) y sin espacios sobrantes
 const huella = s => createHash('sha256').update(String(s).normalize('NFC').trim()).digest();
 
-export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, enviarAcceso, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
-  const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map();
+export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, registro = console, ahora = Date.now }) {
+  const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map(), codigos = new Map();
   let activos = 0;
 
   // ventana deslizante en memoria: true si cabe una más
@@ -49,6 +50,7 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
   setInterval(() => {
     const t = Date.now(); for (const [k, l] of ventanas) if (!l.some(x => t - x < HORA)) ventanas.delete(k);
     for (const [k, caduca] of sesiones) if (caduca <= ahora()) sesiones.delete(k);
+    for (const [k, c] of codigos) if (c.caduca <= ahora()) codigos.delete(k);
   }, 10 * 60e3).unref();
 
   // detrás del proxy (Railway), la última entrada de X-Forwarded-For es la que añade el proxy: las anteriores las pone el cliente
@@ -98,6 +100,24 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
     } catch (e) { registro.error(`Envío fallido: ${e.message}`); return { ok: false, error: 'No se ha podido enviar el correo.' }; }
   }
 
+  /* ---------- volver a entrar con un código por correo ---------- */
+  // código de 6 cifras, de un solo uso, 15 minutos y 5 intentos; uno nuevo anula el anterior; como mucho 3 por hora y persona
+  async function mandarCodigo(s, base) {
+    if (!cabe(`codigo:${s.id}`, config.limites.enlacesPersona)) throw new ErrorHttp(429, 'Ya te he enviado varios códigos. Revisa tu correo (también el correo no deseado) o espera un rato.');
+    const codigo = String(randomInt(0, 1e6)).padStart(6, '0');
+    codigos.set(s.id, { huella: huella(codigo), caduca: ahora() + CODIGO_MIN * 60e3, intentos: 0 });
+    if (!enviarCodigo) return;
+    let r;
+    try { r = await enviarCodigo(s, codigo, base); } catch (e) { r = { ok: false, error: e.message }; }
+    if (!r?.ok) { registro.error(`Código por correo: ${r?.error}`); throw new ErrorHttp(502, 'No he podido enviarte el código. Prueba en un momento.'); }
+  }
+  // dirección confirmada (enlace del correo o código): sale por correo el boletín que ya se vio en la web (si no se envió)
+  function confirmar(s, base) {
+    almacen.actualizar(s, { confirmada: true, activa: true });
+    const b = s.ultimoBoletin && almacen.boletin(s.ultimoBoletin);
+    if (b && !b.enviado && base) enviarYMarcar(b, s, base);
+  }
+
   /** Comprueba los límites y pone el boletín en la cola. Devuelve el trabajo. */
   function lanzar(s, base) {
     const enCurso = [...trabajos.values()].find(t => t.suscripcionId === s.id && t.estado === 'en-curso');
@@ -126,6 +146,14 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
       if (s && b && b.suscripcionId === s.id) almacen.registrarApertura(s, semanaISO());
       res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/gif', 'cache-control': 'no-store, private' });
       return res.end(GIF);
+    }
+    const ics = m === 'GET' && ruta.match(/^\/api\/fechas\/([a-f0-9]{12})\.ics$/);
+    if (ics) {
+      // «Añadir al calendario»: la fecha (pública) como evento de día completo
+      const f = agenda?.buscar(ics[1]);
+      if (!f) throw new ErrorHttp(404, 'Fecha no encontrada.');
+      res.writeHead(200, { ...SEGURIDAD, 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': `attachment; filename="nuberu-${f.id}.ics"`, 'cache-control': 'no-store' });
+      return res.end(calendario(f, { ahora: new Date(ahora()) }));
     }
     if (m === 'GET' && ruta === '/correo/nuberu.png' && png) { res.writeHead(200, { ...SEGURIDAD, 'content-type': 'image/png', 'cache-control': 'public, max-age=604800' }); return res.end(png); }
     if (m === 'GET' && ruta === '/api/estado') return responder(res, 200, { ok: true, ia: !!ia, correo: !!config.resendKey, dominios: config.dominios, admin: !!config.admin });
@@ -158,18 +186,39 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
       if (!cabe('altas', config.limites.altasHora)) throw new ErrorHttp(429, 'Hay muchas altas a la vez. Pruebe en unos minutos.');
       const base = baseDe(req), existente = almacen.porEmail(datos.email);
       if (existente) {
-        // no se da el token a quien solo conoce el correo: se le manda a ese correo un enlace (para entrar o para confirmar)
-        if (!cabe(`acceso:${existente.id}`, config.limites.enlacesPersona)) throw new ErrorHttp(429, 'Ya te he enviado varios enlaces. Revisa tu correo.');
-        const pendiente = !confirmada(existente), enviar = pendiente ? enviarConfirmacion : enviarAcceso;
-        if (base && enviar) Promise.resolve(enviar(existente, enlaces(base, existente.token))).catch(e => registro.error(`Enlace por correo: ${e.message}`));
-        return responder(res, 202, { existente: true, mensaje: pendiente ? 'Ese correo está pendiente de confirmar. Te he reenviado el enlace de confirmación.'
-          : 'Ese correo ya está suscrito. Te he enviado un enlace para entrar en tus preferencias.' });
+        // no se da el token a quien solo conoce el correo: se le manda a ese correo un código para entrar
+        await mandarCodigo(existente, base);
+        return responder(res, 202, { existente: true, codigo: true, mensaje: 'Ese correo ya está suscrito. Te he enviado un código para entrar en tus preferencias.' });
       }
       const ahora = new Date().toISOString();
       const s = almacen.crearSuscripcion({ id: randomUUID(), token: randomBytes(24).toString('base64url'), ...datos, activa: true, confirmada: !config.confirmarCorreo, motivo: null, creada: ahora, actualizada: ahora, ultimoBoletin: null });
       let trabajo = null, aviso = null;
       try { trabajo = lanzar(s, base).id; } catch (e) { if (e.status !== 429) throw e; aviso = e.message; }
       return responder(res, 201, { token: s.token, suscripcion: publica(s), trabajo, aviso });
+    }
+    if (m === 'POST' && ruta === '/api/acceso') {
+      // ¿ya suscrito? Entonces se manda un código a ese correo; si no, la web sigue con el alta
+      const c = await leerCuerpo(req), email = validarCorreo(c.email, config.dominios);
+      if (!cabe(`acceso:${ipDe(req)}`, config.limites.altasIP)) throw new ErrorHttp(429, 'Demasiados intentos desde esta conexión. Pruebe más tarde.');
+      const s = almacen.porEmail(email);
+      if (!s) return responder(res, 200, { existente: false });
+      await mandarCodigo(s, baseDe(req));
+      return responder(res, 200, { existente: true, mensaje: 'Te he enviado un código a tu correo. Escríbelo aquí para entrar en tus preferencias.' });
+    }
+    if (m === 'POST' && ruta === '/api/acceso/verificar') {
+      const c = await leerCuerpo(req);
+      if (!cabe(`verificar:${ipDe(req)}`, 60)) throw new ErrorHttp(429, 'Demasiados intentos desde esta conexión. Pruebe más tarde.');
+      const s = almacen.porEmail(validarCorreo(c.email, config.dominios)), e = s && codigos.get(s.id);
+      if (!e || e.caduca <= ahora()) { if (s) codigos.delete(s.id); throw new ErrorHttp(400, 'El código ha caducado o ya no vale. Pide otro.'); }
+      if (e.intentos >= CODIGO_INTENTOS) { codigos.delete(s.id); throw new ErrorHttp(429, 'Demasiados intentos. Pide un código nuevo.'); }
+      e.intentos++;
+      if (!timingSafeEqual(huella(String(c.codigo ?? '').replace(/\D/g, '')), e.huella)) {
+        const quedan = CODIGO_INTENTOS - e.intentos;
+        throw new ErrorHttp(400, quedan ? `Código incorrecto. Te ${quedan === 1 ? 'queda 1 intento' : `quedan ${quedan} intentos`}.` : 'Código incorrecto. Pide un código nuevo.');
+      }
+      codigos.delete(s.id);
+      if (!confirmada(s)) confirmar(s, baseDe(req));   // el código llega a ese correo: también lo confirma
+      return responder(res, 200, { token: s.token, suscripcion: publica(s) });
     }
     if (m === 'GET' && ruta === '/api/suscripcion') {
       const s = suscripcionDe(tokenDe(req, url));
@@ -186,12 +235,7 @@ export function crearApp({ config, almacen, ia, crearBoletin, enviarBoletin, env
       if (accion === 'baja') almacen.actualizar(s, { activa: false, motivo: null });
       if (accion === 'alta') almacen.actualizar(s, { activa: true, motivo: null });
       if (accion === 'motivo') almacen.actualizar(s, { motivo: String(c.motivo || '').slice(0, 80) || null });
-      if (accion === 'confirmar' && !confirmada(s)) {
-        // dirección confirmada: sale por correo el boletín que ya se vio en la web (si no se envió)
-        almacen.actualizar(s, { confirmada: true, activa: true });
-        const b = s.ultimoBoletin && almacen.boletin(s.ultimoBoletin), base = baseDe(req);
-        if (b && !b.enviado && base) enviarYMarcar(b, s, base);
-      }
+      if (accion === 'confirmar' && !confirmada(s)) confirmar(s, baseDe(req));
       return responder(res, 200, { suscripcion: publica(s) });
     }
     if (ruta === '/api/baja-un-clic') {

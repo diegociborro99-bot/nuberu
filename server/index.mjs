@@ -15,6 +15,7 @@ import { crearEnvio } from './boletin/correo.mjs';
 import { crearLote } from './boletin/lote.mjs';
 import { crearSemanal } from './semanal.mjs';
 import { enlaces } from './enlaces.mjs';
+import { crearAgenda } from './boletin/fechas.mjs';
 
 const config = leerConfig();
 const pruebas = process.env.NUBERU_PRUEBAS === '1' || process.argv.includes('--pruebas');
@@ -28,13 +29,21 @@ else {
 }
 
 const html = await build({ silencioso: true });
-const generar = (perfil, opciones = {}) => generarBoletin(perfil, { ia, fuentes, cache: almacen.resumenes, ...opciones });
+// fechas para ti: se buscan por grupo (especialidad y temas) a la vez que se genera el boletín; si tardan, saldrán en el siguiente
+const agenda = crearAgenda({ almacen, ia });
+const espera = ms => new Promise(r => setTimeout(r, ms).unref());
+const generar = async (perfil, { esperaFechas = 20_000, ...opciones } = {}) => {
+  const listas = agenda.asegurar(perfil);
+  const b = await generarBoletin(perfil, { ia, fuentes, cache: almacen.resumenes, ...opciones });
+  await Promise.race([listas, espera(esperaFechas)]);
+  return { ...b, fechas: agenda.para(perfil) };
+};
 const enviarBoletin = crearEnvio({ resendKey: pruebas ? null : config.resendKey, remitente: config.remitente, buzon: path.join(config.dataDir, 'correos'), hospital: config.hospital });
 if (!config.urlPublica && !pruebas) console.warn('Aviso: sin NUBERU_URL, los correos solo se envían si la página se abre desde localhost o la red local.');
 const app = crearApp({
-  config, almacen, ia,
+  config, almacen, ia, agenda,
   crearBoletin: (sus, { progreso }) => generar(sus, { progreso }),
-  enviarBoletin, enviarAcceso: enviarBoletin.acceso, enviarConfirmacion: enviarBoletin.confirmacion,
+  enviarBoletin, enviarCodigo: enviarBoletin.codigo, enviarConfirmacion: enviarBoletin.confirmacion,
   pagina: () => html,
   png: readFileSync(path.join(RAIZ, 'src', 'assets', 'nuberu-correo.png')),
 });
@@ -45,7 +54,9 @@ let pararSemanal = () => {};
 if (semanalActivo && config.urlPublica) {
   const semanal = crearSemanal({
     almacen, horaPreparar: config.semanal.horaPreparar, horaEnvio: config.semanal.horaEnvio,
-    preparar: (perfiles, { limite }) => {
+    preparar: async (perfiles, { limite }) => {
+      // primero, las fechas de los grupos que toque renovar (como mucho hasta media hora antes de la hora límite)
+      await Promise.race([Promise.all(perfiles.map(p => agenda.asegurar(p))), espera(Math.max(0, +limite - Date.now() - 30 * 60e3))]);
       const iaLote = ia?.conLote ? ia.conLote(crearLote({ cliente: ia.cliente, limite })) : ia;
       return Promise.all(perfiles.map(p => generar(p, { ia: iaLote }).catch(e => { console.error(`Preparación del boletín semanal: ${e.message}`); return null; })));
     },

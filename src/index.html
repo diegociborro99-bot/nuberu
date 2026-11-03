@@ -55,6 +55,20 @@
     <p class="hint" id="emailHint">Unas 10 novedades por semana. Puede darse de baja en cualquier momento.</p>
   </form>
 
+  <!-- 1b · código para volver a entrar (correo ya suscrito) -->
+  <form class="panel p-code" id="p-code" data-step="code" aria-labelledby="t-code" novalidate>
+    <h2 id="t-code" tabindex="-1">Revisa tu correo</h2>
+    <p class="sub" id="sub-code">Te he enviado un código de 6 cifras. Escríbelo para entrar en tus preferencias.</p>
+    <label class="sr" for="codigo">Código de 6 cifras</label>
+    <div class="field" id="codeField">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+      <input id="codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" enterkeyhint="go" placeholder="Código de 6 cifras" aria-describedby="codeHint">
+      <button class="btn primary" type="submit"><span class="lbl">Entrar</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <p class="hint" id="codeHint">Caduca en 15 minutos. Si no lo ves, mira en el correo no deseado.</p>
+    <div class="code-links"><button type="button" class="link" id="codeResend">Reenviar el código</button><button type="button" class="link" id="codeOther">Usar otro correo</button></div>
+  </form>
+
   <!-- 2 · especialidad -->
   <section class="panel" id="p-spec" data-step="spec" aria-labelledby="t-spec">
     <h2 id="t-spec" tabindex="-1">Seleccione su especialidad</h2>
