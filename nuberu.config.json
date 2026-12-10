@@ -1,5 +1,10 @@
 {
   "hospital": "Fundación Hospital de Jove",
   "dominios": ["hospitaldejove.com"],
-  "dpd": "dpo.legal@hospitaldejove.com"
+  "dpd": "dpo.legal@hospitaldejove.com",
+  "ponencia": {
+    "evento": "Jornada Técnica Pasqal 2026",
+    "ponente": "Diego Ciborro Glez",
+    "cargo": "Enfermero · Servicio de Laboratorio"
+  }
 }

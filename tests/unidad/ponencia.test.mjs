@@ -1,0 +1,62 @@
+// Demo de la ponencia: el build genera dist/ponencia.html autocontenido con los datos del evento, y el servidor la sirve en /ponencia.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { construir } from '../../scripts/build.mjs';
+import { crearApp } from '../../server/app.mjs';
+import { crearAlmacen } from '../../server/almacen.mjs';
+import { leerConfig } from '../../server/config.mjs';
+
+const centro = JSON.parse(readFileSync('nuberu.config.json', 'utf8'));
+
+test('build: genera la página de la alta y la de la ponencia, cada una en su archivo', async () => {
+  const { index, ponencia } = await construir({ silencioso: true });
+  assert.equal(readFileSync('dist/index.html', 'utf8'), index);
+  assert.equal(readFileSync('dist/ponencia.html', 'utf8'), ponencia);
+  assert.match(index, /id="p-email"/);
+  assert.doesNotMatch(index, /data-cap=/);
+});
+
+test('ponencia: evento, ponente y hospital de nuberu.config.json, y los 10 capítulos', async () => {
+  const { ponencia } = await construir({ silencioso: true });
+  assert.ok(centro.ponencia?.evento, 'nuberu.config.json: falta ponencia.evento');
+  for (const t of [centro.ponencia.evento, centro.ponencia.ponente, centro.ponencia.cargo, centro.hospital]) assert.ok(ponencia.includes(t), `falta «${t}»`);
+  assert.match(ponencia, /<title>Nuberu · Jornada Técnica Pasqal 2026<\/title>/);
+  assert.equal(ponencia.match(/<section class="cap[^"]*" data-cap="/g)?.length, 10);
+  assert.doesNotMatch(ponencia, /\{\{\w+\}\}/, 'marcadores sin sustituir');
+});
+
+test('ponencia: autocontenida (sin conexión), con las fuentes, el QR y los catálogos en línea', async () => {
+  const { ponencia } = await construir({ silencioso: true });
+  assert.doesNotMatch(ponencia, /<link[^>]+rel="stylesheet"/);
+  assert.doesNotMatch(ponencia, /<script[^>]+src=/);
+  assert.doesNotMatch(ponencia, /src="https?:/, 'sin recursos externos');
+  assert.doesNotMatch(ponencia, /<link[^>]+href="https?:/, 'sin hojas ni fuentes externas');
+  assert.match(ponencia, /@font-face\{font-family:'Poppins'/);
+  assert.match(ponencia, /qrcode-generator/);
+  assert.match(ponencia, /Laboratorio clínico/);   // catálogo de especialidades (datos.js)
+});
+
+test('servidor: /ponencia sirve la demo de la ponencia; sin ella, 404', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-ponencia-'));
+  const config = leerConfig({ DATA_DIR: dir });
+  const almacen = crearAlmacen(path.join(dir, 'nuberu.json'));
+  const base = { config, almacen, ia: null, crearBoletin: async () => ({}), enviarBoletin: async () => ({ ok: true }), pagina: () => '<!doctype html><title>Alta</title>' };
+  const abrir = async app => { const s = http.createServer(app).listen(0); await new Promise(r => s.once('listening', r)); return s; };
+  const con = await abrir(crearApp({ ...base, paginaPonencia: () => '<!doctype html><title>Ponencia</title>' }));
+  const sin = await abrir(crearApp(base));
+  try {
+    for (const ruta of ['/ponencia', '/ponencia.html', '/ponencia/']) {
+      const r = await fetch(`http://127.0.0.1:${con.address().port}${ruta}`);
+      assert.equal(r.status, 200, ruta);
+      assert.match(r.headers.get('content-type'), /text\/html/);
+      assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+      assert.equal(await r.text(), '<!doctype html><title>Ponencia</title>');
+    }
+    assert.equal((await fetch(`http://127.0.0.1:${sin.address().port}/ponencia`)).status, 404);
+    assert.equal(await (await fetch(`http://127.0.0.1:${con.address().port}/`)).text(), '<!doctype html><title>Alta</title>', 'la alta sigue en la portada');
+  } finally { con.close(); sin.close(); await almacen.guardarYa(); rmSync(dir, { recursive: true, force: true }); }
+});

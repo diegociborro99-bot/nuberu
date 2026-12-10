@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { build } from '../scripts/build.mjs';
+import { construir } from '../scripts/build.mjs';
 import { leerConfig, RAIZ } from './config.mjs';
 import { crearAlmacen } from './almacen.mjs';
 import { crearApp } from './app.mjs';
@@ -30,7 +30,7 @@ else {
   ia = crearIA({ contador: g => almacen.registrarGasto(g) }); fuentes = { catalogo, buscarPubmed, leerFeed };
 }
 
-const html = await build({ silencioso: true });
+const { index: html, ponencia } = await construir({ silencioso: true });
 // fechas para ti: se buscan por grupo (especialidad y temas) a la vez que se genera el boletín; si tardan, saldrán en el siguiente
 const agenda = crearAgenda({ almacen, ia });
 // texto completo en abierto (Europe PMC) para los resúmenes Tormenta de PubMed; en modo pruebas, sin red
@@ -48,7 +48,7 @@ const app = crearApp({
   config, almacen, ia, agenda,
   crearBoletin: (sus, { progreso }) => generar(sus, { progreso }),
   enviarBoletin, enviarCodigo: enviarBoletin.codigo, enviarConfirmacion: enviarBoletin.confirmacion,
-  pagina: () => html,
+  pagina: () => html, paginaPonencia: () => ponencia,
   png: readFileSync(path.join(RAIZ, 'src', 'assets', 'nuberu-correo.png')),
   iconos: Object.fromEntries(Object.keys(ICONOS_CORREO).map(n => [n, readFileSync(path.join(RAIZ, 'src', 'assets', 'iconos', `${n}.png`))])),
 });
@@ -75,6 +75,7 @@ if (config.adminCorta) console.warn('Aviso: NUBERU_ADMIN_CONTRASENA tiene menos 
 const servidor = http.createServer(app).listen(config.puerto, config.host, () => {
   console.log(`Nuberu en http://${config.host}:${config.puerto}${pruebas ? ' · MODO PRUEBAS' : ''}`);
   console.log(`  IA: ${ia?.modelos ? `sí (ligero ${ia.modelos.ligero} · intermedio ${ia.modelos.intermedio} · potente ${ia.modelos.potente})` : ia ? 'simulada' : 'no (plan B: textos de las fuentes sin resumir)'} · correo: ${config.resendKey && !pruebas ? `Resend (${config.remitente})` : `buzón local en ${path.join(config.dataDir, 'correos')}`}`);
+  console.log(`  demo de la ponencia: http://${config.host}:${config.puerto}/ponencia`);
   console.log(`  enlaces: ${config.urlPublica || 'según la dirección de cada petición (defina NUBERU_URL en producción)'} · datos: ${config.dataDir}`);
   console.log(`  envío de los lunes: ${semanalActivo && config.urlPublica ? `sí (preparación a las ${config.semanal.horaPreparar}:00, envío a las ${config.semanal.horaEnvio}:00, hora de Madrid)` : 'no'} · panel de gasto: ${config.admin ? `/admin (usuario ${config.admin.usuario})` : 'no (defina NUBERU_ADMIN_CONTRASENA)'}`);
 });

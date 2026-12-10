@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="es" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="robots" content="noindex">
+<title>Nuberu · {{evento}}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%231084FC' d='M18 52c-9 0-15-6-15-14 0-6 4-11 9-13 1-9 9-16 19-16 7 0 13 4 16 10 9 0 16 7 16 16 0 10-7 17-17 17z'/%3E%3Crect x='26' y='22' width='7' height='17' rx='3.5' fill='%23fff' transform='rotate(-27 29 30)'/%3E%3Crect x='38' y='19' width='7' height='17' rx='3.5' fill='%23fff' transform='rotate(-27 41 27)'/%3E%3C/svg%3E">
+<!-- El build sustituye esta línea por las fuentes y src/ponencia.css en línea -->
+<link rel="stylesheet" href="ponencia.css">
+</head>
+<body>
+<div id="deck" data-actual="1" data-modo="escena">
+  <div id="fondo" aria-hidden="true">
+    <div class="halo"></div>
+    <div id="cielo"></div>
+    <svg class="nubecilla n1" viewBox="22 21 515 445"><path d="{{nube}}"/></svg>
+    <svg class="nubecilla n2" viewBox="22 21 515 445"><path d="{{nube}}"/></svg>
+    <svg class="nubecilla n3" viewBox="22 21 515 445"><path d="{{nube}}"/></svg>
+  </div>
+
+  <div id="escena">
+    <header id="cabecera">
+      <div class="marca">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#1084FC" d="M18 52c-9 0-15-6-15-14 0-6 4-11 9-13 1-9 9-16 19-16 7 0 13 4 16 10 9 0 16 7 16 16 0 10-7 17-17 17z"/><rect x="26" y="22" width="7" height="17" rx="3.5" fill="#fff" transform="rotate(-27 29 30)"/><rect x="38" y="19" width="7" height="17" rx="3.5" fill="#fff" transform="rotate(-27 41 27)"/></svg>
+        <b>Nuberu</b><span class="marca-evento">{{evento}}</span>
+      </div>
+      <div class="cab-titulo" id="cabTitulo" aria-hidden="true"></div>
+      <div class="herramientas">
+        <button type="button" class="redondo" id="modo" aria-label="Activar modo noche" aria-pressed="false"></button>
+        <button type="button" class="redondo" id="completa" aria-label="Pantalla completa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+    </header>
+
+    <main id="capitulos">
+
+      <!-- 1 · portada -->
+      <section class="cap c-portada" data-cap="1" data-titulo="Portada" aria-labelledby="t1">
+        <div class="portada-texto">
+          <p class="pildora a">{{evento}}</p>
+          <h1 id="t1" class="a">Nuberu</h1>
+          <p class="lema a">Al día, <span>sin tormentas.</span></p>
+          <p class="entrada a">Un agente de inteligencia artificial que cada lunes envía a cada profesional del hospital lo que de verdad importa de su especialidad y de sus temas: <b>resumido a su nivel, comprobado y siempre con su fuente.</b></p>
+          <div class="ponente a"><b>{{ponente}}</b><span>{{cargo}}</span><span>{{hospital}}</span></div>
+          <p class="empezar a"><kbd>→</kbd> o <kbd>espacio</kbd> para empezar</p>
+        </div>
+        <div class="portada-nube">
+          <div class="deco-caja" data-deco>
+            <span class="orbita" style="--o:0">PubMed</span><span class="orbita" style="--o:1">AEMPS</span><span class="orbita" style="--o:2">OMS</span>
+            <span class="orbita" style="--o:3">NEJM</span><span class="orbita" style="--o:4">Cochrane</span><span class="orbita" style="--o:5">BOE</span>
+            <span class="orbita" style="--o:6">The Lancet</span><span class="orbita" style="--o:7">EMA</span><span class="orbita" style="--o:8">JAMA</span>
+            <span class="orbita" style="--o:9">ECDC</span><span class="orbita" style="--o:10">The BMJ</span><span class="orbita" style="--o:11">El Comercio</span>
+          </div>
+          <div class="sitio-bocadillo" data-sitio="1"></div>
+          <div class="sitio-nube" data-sitio="1"><svg class="nube-fija" viewBox="22 21 515 445" aria-hidden="true"><path fill="#1084FC" d="{{nube}}"/><rect x="249" y="169" width="123" height="53" rx="26" fill="#fff" transform="rotate(63.3 310 196)"/><rect x="355" y="143" width="123" height="48" rx="24" fill="#fff" transform="rotate(63 416 167)"/></svg></div>
+        </div>
+      </section>
+
+      <!-- 2 · el problema -->
+      <section class="cap c-problema" data-cap="2" data-titulo="El problema" aria-labelledby="t2">
+        <header class="cab a"><p class="kicker">02 · El problema</p><h2 id="t2">Mantenerse al día ya no cabe en una jornada</h2></header>
+        <div class="rejilla problema">
+          <div class="contador-tarjeta a">
+            <p class="ct-arriba">Desde que empezó esta ponencia, PubMed ha sumado</p>
+            <div class="contador">
+              <svg class="anillo" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="anillo" cx="60" cy="60" r="54" pathLength="100"/></svg>
+              <output id="contador" aria-live="off">0</output>
+            </div>
+            <p class="ct-abajo"><b>artículos nuevos</b>, uno cada 19 segundos: 1,7 millones en 2025.</p>
+          </div>
+          <div class="cifras">
+            <div class="cifra a"><b>+<span class="contar" data-a="40">40</span> millones</b><span>de referencias en PubMed</span></div>
+            <div class="cifra a"><b><span class="contar" data-a="627.5" data-dec="1">627,5</span> h al mes</b><span>harían falta para leer lo relevante para atención primaria</span><cite>Alper y cols., 2004</cite></div>
+            <div class="cifra a"><b>1 de cada 2</b><span>dudas clínicas nunca se llega a buscar</span><cite>Del Fiol y cols., 2014</cite></div>
+          </div>
+          <div class="horas a">
+            <label for="horas">Si dedica <output id="horasVal">2 h</output> a la semana a leer…</label>
+            <input type="range" id="horas" min="0.5" max="10" step="0.5" value="2">
+            <div class="cobertura-barra" aria-hidden="true"><i id="coberturaBarra"></i></div>
+            <p id="cobertura" aria-live="polite"></p>
+          </div>
+        </div>
+        <p class="ley a">«Los profesionales sanitarios realizarán a lo largo de su vida profesional una formación continuada» (Ley 44/2003, art. 4.6).</p>
+      </section>
+
+      <!-- 3 · qué es Nuberu -->
+      <section class="cap c-valor" data-cap="3" data-titulo="Qué es Nuberu" aria-labelledby="t3">
+        <header class="cab a"><p class="kicker">03 · Qué es Nuberu</p><h2 id="t3">Cada lunes, lo que importa. Nada más.</h2></header>
+        <div class="embudo a" aria-label="Cientos de novedades entran en Nuberu y salen 10, resumidas y con su fuente">
+          <div class="embudo-lado">
+            <div class="lluvia deco-caja" data-deco id="lluvia"></div>
+            <p><b>Cientos de novedades</b> a la semana, en decenas de fuentes</p>
+          </div>
+          <div class="embudo-centro">
+            <svg viewBox="22 21 515 445" aria-hidden="true"><path fill="#1084FC" d="{{nube}}"/><rect x="249" y="169" width="123" height="53" rx="26" fill="#fff" transform="rotate(63.3 310 196)"/><rect x="355" y="143" width="123" height="48" rx="24" fill="#fff" transform="rotate(63 416 167)"/></svg>
+            <p>Busca, filtra, elige y resume</p>
+          </div>
+          <div class="embudo-lado">
+            <ol class="diez" id="diez" aria-hidden="true"></ol>
+            <p><b>10 novedades para usted</b>, a su nivel y con su fuente</p>
+          </div>
+        </div>
+        <div class="pilares">
+          <div class="pilar a"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><b>Relevante</b><span>Su especialidad (al menos la mitad) y hasta 5 temas que elige usted.</span></div>
+          <div class="pilar a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h4V9H4zM10 18h4V5h-4zM16 18h4v-6h-4z"/></svg><b>A su nivel</b><span>Orbayu, Chaparrón o Tormenta. Se cambia con un botón.</span></div>
+          <div class="pilar a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Fiable</b><span>Solo fuentes de referencia. Cada noticia, con su enlace y sus límites.</span></div>
+          <div class="pilar a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><b>Práctico</b><span>«Para tu unidad»: qué puede significar en el día a día.</span></div>
+          <div class="pilar a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/></svg><b>Cercano</b><span>Noticias de casa, fechas que vienen y una idea para la semana.</span></div>
+        </div>
+        <div class="tira a">
+          <span><b class="contar" data-a="82">82</b> especialidades y profesiones</span>
+          <span><b class="contar" data-a="60">60</b> temas</span>
+          <span><b class="contar" data-a="112">112</b> fuentes fiables</span>
+          <span><b>1</b> correo a la semana</span>
+        </div>
+      </section>
+
+      <!-- 4 · pruébelo -->
+      <section class="cap c-sim" data-cap="4" data-titulo="Pruébelo" aria-labelledby="t4">
+        <header class="cab a"><p class="kicker">04 · Pruébelo</p><h2 id="t4">Su boletín, en tres toques</h2></header>
+        <div class="rejilla sim">
+          <div class="sim-controles a">
+            <div class="sim-paso">
+              <h3><i>1</i>Profesión y especialidad</h3>
+              <div class="seg" id="simProf" role="tablist" aria-label="Profesión">
+                <span class="seg-ind" aria-hidden="true"></span>
+                <button type="button" role="tab" data-prof="med" aria-selected="false">Medicina</button>
+                <button type="button" role="tab" data-prof="enf" aria-selected="true">Enfermería</button>
+                <button type="button" role="tab" data-prof="otr" aria-selected="false">Otras</button>
+              </div>
+              <label class="buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span class="sr">Buscar especialidad</span><input id="simBuscar" type="search" placeholder="Buscar especialidad" autocomplete="off" spellcheck="false"></label>
+              <div class="chips desliza" id="simEsp" role="radiogroup" aria-label="Especialidad"></div>
+            </div>
+            <div class="sim-paso">
+              <h3><i>2</i>Temas <small id="simTemasCuenta">0 de 5</small></h3>
+              <div class="tabs" id="simTabs" role="tablist" aria-label="Categorías de temas"></div>
+              <div class="chips desliza" id="simTemas" aria-label="Temas"></div>
+            </div>
+            <div class="sim-paso">
+              <h3><i>3</i>Nivel</h3>
+              <div class="niveles" id="simNiveles" role="radiogroup" aria-label="Nivel de detalle"></div>
+            </div>
+          </div>
+          <div class="sim-regla a">
+            <h3>La regla del 50 %</h3>
+            <div class="medidor" id="simMedidor" role="img"></div>
+            <p class="medidor-leyenda"><span class="l-esp">Especialidad</span><span class="l-tem">Temas</span></p>
+            <ul class="cupos" id="simCupos"></ul>
+            <p class="sim-nota">La especialidad nunca baja de la mitad. Sin temas, las 10 son de su especialidad.</p>
+            <div class="sim-cuenta" id="simCuenta"></div>
+          </div>
+          <div class="sim-movil a">
+            <div class="movil" id="simMovil"><div class="movil-pantalla desliza" id="simPantalla"></div></div>
+            <p class="pie-movil">Vista previa ilustrativa: titulares de muestra</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 · cómo funciona -->
+      <section class="cap c-motor" data-cap="5" data-titulo="Cómo funciona" aria-labelledby="t5">
+        <header class="cab a"><p class="kicker">05 · Cómo funciona</p><h2 id="t5">Cinco pasos cada semana, sin que usted haga nada</h2></header>
+        <div class="tuberia a" id="tuberia">
+          <svg class="cauce" viewBox="0 0 1328 40" preserveAspectRatio="none" aria-hidden="true"><path id="cauce" d="M60 20H1268"/><path class="cauce-lleno" id="cauceLleno" d="M60 20H1268" pathLength="100"/></svg>
+          <div class="gotas deco-caja" data-deco id="gotas"></div>
+        </div>
+        <div class="pasos" id="pasos"></div>
+        <div class="motor-abajo rejilla">
+          <div class="paso-detalle a" id="pasoDetalle" aria-live="polite"></div>
+          <div class="motor-accion a">
+            <button type="button" class="btn primario grande" id="simular"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>Simular una semana</button>
+            <p id="simEstado" aria-live="polite">Su perfil del capítulo anterior: <b id="motorPerfil"></b></p>
+          </div>
+        </div>
+        <div class="tira a">
+          <span><b>Lo caro, una vez:</b> cada resumen se comparte entre boletines</span>
+          <span><b>Plan B:</b> si la IA falla, el boletín sale igual</span>
+          <span><b>0,04–0,06 €</b> por boletín</span>
+        </div>
+      </section>
+
+      <!-- 6 · el boletín -->
+      <section class="cap c-boletin" data-cap="6" data-titulo="El boletín" aria-labelledby="t6">
+        <header class="cab a"><p class="kicker">06 · El boletín</p><h2 id="t6">Así le llega: la edición de Marta, enfermera de UCI</h2></header>
+        <div class="rejilla boletin">
+          <div class="bol-movil a">
+            <div class="movil grande" id="boletinMovil"><div class="movil-pantalla desliza" id="boletinPantalla">
+              <div class="bol">
+                <div class="bol-cab">
+                  <div class="bol-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#1084FC" d="M18 52c-9 0-15-6-15-14 0-6 4-11 9-13 1-9 9-16 19-16 7 0 13 4 16 10 9 0 16 7 16 16 0 10-7 17-17 17z"/><rect x="26" y="22" width="7" height="17" rx="3.5" fill="#fff" transform="rotate(-27 29 30)"/><rect x="38" y="19" width="7" height="17" rx="3.5" fill="#fff" transform="rotate(-27 41 27)"/></svg></div>
+                  <div><small>Nuberu · resumen semanal para Marta (ejemplo)</small><b>Lunes, 14 de diciembre de 2026</b></div>
+                </div>
+                <p class="bol-intro" data-pieza="intro"><b>Hola, Marta.</b> Cada lunes a las 8:00 te llega una selección breve y comprobada de lo que se ha publicado en la última semana sobre tus temas. Hoy abrimos con una noticia de casa: cómo Jove gestiona sus reservas de sangre con IA. En enfermería y UCI, la dotación enfermera, la fatiga por alarmas y una complicación de los catéteres venosos centrales; en gestión y calidad, el presupuesto sanitario de Asturias para 2027 y los indicadores sensibles a enfermería; en tecnología, un agente de IA para analizar datos de laboratorio; en formación y convocatorias, una plaza de supervisión del Sespa; y para desconectar, el Sporting en la Copa del Rey y la ópera en el Campoamor.</p>
+
+                <div class="bol-sec s-jove" data-pieza="casa">
+                  <h4>Noticias del Hospital de Jove</h4>
+                  <article class="bol-item">
+                    <p class="bol-tags"><i>1</i><span class="t-jove">Jove</span><span class="t-tec">Tecnología</span></p>
+                    <h5>El Hospital de Jove gestiona sus reservas de sangre con ayuda de la IA</h5>
+                    <p>El Comercio (Laura Mayordomo, 6 de diciembre de 2026) cuenta que Jove usa DropFlow, una herramienta de inteligencia artificial diseñada por el enfermero Diego Ciborro, para prever cuántos concentrados de hematíes necesitará cada mes y ajustar los pedidos de bolsas para que no caduquen. Se alimenta con el consumo real de sangre del hospital desde 2021, sin datos personales de pacientes: solo en qué servicio se transfundió, cuánto y en qué mes. Desde enero de 2025, además, aprende con el uso.</p>
+                    <p>Según el artículo, el error de sus previsiones está entre el 18 y el 20 % (para noviembre preveía 61 bolsas, con una horquilla de 47 a 73), la herramienta «solo sugiere» y la decisión queda siempre en manos del profesional. Avisa de qué bolsas están a punto de caducar para usarlas primero: en lo que va de 2026, de 870 bolsas recibidas (sin contar los grupos B y AB), solo 7 caducaron sin usarse. También ha mostrado que, desde que se opera con el robot Da Vinci, el consumo de sangre ha bajado un 10 % (un 22 % en Urología y un 15 % en Ginecología). Incluye un asistente, «Dropy», que responde dudas consultando los manuales del banco de sangre y citando la fuente. El trabajo ganó el Premio a la Mejor Comunicación pasQal en el XLII Congreso de la SECA (Gijón, 14-16 de octubre).</p>
+                    <p class="bol-unidad"><b>Para tu unidad:</b> Un ejemplo cercano de IA que ayuda a decidir sin sustituir el criterio profesional y sin usar datos personales.</p>
+                    <p class="bol-fuente">Fuente: El Comercio, 6 de diciembre de 2026.</p>
+                    <p class="bol-enlaces"><span class="bol-enlace">Leer en El Comercio →</span></p>
+                  </article>
+                </div>
+
+                <div class="bol-sec s-enf" data-pieza="secciones">
+                  <h4>Enfermería y UCI: cuidados</h4>
+                  <article class="bol-item">
+                    <p class="bol-tags"><i>2</i><span class="t-ges">Gestión</span><span class="t-turno">Para el turno</span></p>
+                    <h5>Ratios enfermera-paciente en UCI: más dotación se asocia a menos mortalidad e infecciones, pero con certeza baja</h5>
+                    <p>Una revisión sistemática con metaanálisis de estudios observacionales en UCI de adultos asocia una mayor dotación enfermera con menor mortalidad y menos infecciones adquiridas en el hospital.</p>
+                    <p data-pieza="certeza">Los autores son prudentes: todos los estudios tenían riesgo de sesgo moderado o grave (confusión grave en el 62 %), el gráfico en embudo era asimétrico, el intervalo de predicción de la mortalidad incluía el «sin efecto» y la certeza GRADE fue baja o muy baja. Tampoco está claro si importa más contar cabezas o medir carga de trabajo.</p>
+                    <p class="bol-unidad" data-pieza="unidad"><b>Para tu unidad:</b> Al defender dotaciones, acompaña el ratio con una medida de carga (por ejemplo, NAS) de tu propia unidad: es lo que la evidencia pide comparar.</p>
+                    <p class="bol-fuente" data-pieza="fuente">Fuente: Frontiers in Medicine (PubMed 43141051, indexado esta semana).</p>
+                    <p class="bol-enlaces"><a class="bol-enlace" href="https://pubmed.ncbi.nlm.nih.gov/43141051/" target="_blank" rel="noopener noreferrer">Resumen en PubMed →</a><a class="bol-enlace" href="https://doi.org/10.3389/fmed.2026.2003086" target="_blank" rel="noopener noreferrer">Artículo (DOI) →</a></p>
+                  </article>
+                  <article class="bol-item">
+                    <p class="bol-tags"><i>3</i><span class="t-turno">Para el turno</span><span class="t-ges">Gestión</span></p>
+                    <h5>Alarmas en UCI: lo que cuentan las enfermeras apunta a un problema del sistema, no de la persona</h5>
+                    <p>Una metasíntesis de estudios cualitativos recoge cómo viven las enfermeras de UCI la gestión de alarmas clínicas y qué estrategias usan.</p>
+                    <p>La conclusión es que la fatiga por alarmas es sistémica y exige soluciones sociotécnicas: alarmas más inteligentes, protocolos de unidad, dotación adecuada y formación estructurada que incorpore la experiencia de las enfermeras. La certeza de todos los temas se calificó como baja.</p>
+                    <p class="bol-unidad"><b>Para tu unidad:</b> Un protocolo de unidad que fije por defecto los límites de alarma por perfil de paciente es una medida de bajo coste que cita la propia revisión.</p>
+                    <p class="bol-fuente">Fuente: International Journal of Nursing Sciences (PubMed 43111214, indexado esta semana).</p>
+                    <p class="bol-enlaces"><a class="bol-enlace" href="https://pubmed.ncbi.nlm.nih.gov/43111214/" target="_blank" rel="noopener noreferrer">Resumen en PubMed →</a><a class="bol-enlace" href="https://doi.org/10.1016/j.ijnss.2026.10.006" target="_blank" rel="noopener noreferrer">Artículo (DOI) →</a></p>
+                  </article>
+                  <article class="bol-item">
+                    <p class="bol-tags"><i>4</i><span class="t-turno">Para el turno</span></p>
+                    <h5>Canalización arterial accidental al poner un CVC: los dispositivos de cierre consiguen hemostasia en casi el 90 %</h5>
+                    <p>Una revisión sistemática reúne los casos tratados con dispositivos de cierre arterial endovascular tras canalizar por error una arteria durante la inserción de un catéter venoso central.</p>
+                    <p>La hemostasia se consiguió en casi el 90 % de los pacientes. Los autores aconsejan considerar dejar el catéter en su sitio y consultar con radiología intervencionista o cirugía vascular, en lugar de retirarlo y comprimir; faltan estudios prospectivos comparativos.</p>
+                    <p class="bol-unidad"><b>Para tu unidad:</b> Si se sospecha canalización arterial con un dilatador grueso, no retirar el catéter y avisar: es el mensaje práctico del trabajo.</p>
+                    <p class="bol-fuente">Fuente: Journal of Endovascular Therapy (PubMed 43128143, indexado esta semana).</p>
+                    <p class="bol-enlaces"><a class="bol-enlace" href="https://pubmed.ncbi.nlm.nih.gov/43128143/" target="_blank" rel="noopener noreferrer">Resumen en PubMed →</a><a class="bol-enlace" href="https://doi.org/10.1177/15266028261510688" target="_blank" rel="noopener noreferrer">Artículo (DOI) →</a></p>
+                  </article>
+                </div>
+
+                <div class="bol-sec s-ges">
+                  <h4>Gestión sanitaria y calidad</h4>
+                  <article class="bol-item">
+                    <p class="bol-tags"><i>5</i><span class="t-ges">Gestión</span></p>
+                    <h5>Asturias sube un 5,75 % el presupuesto sanitario para 2027: 2.698 millones y 21 plazas nuevas de salud mental</h5>
+                    <p>La consejera Concepción Saavedra presentó el 3 de diciembre en la Junta General las cuentas de Salud para 2027: 2.698 millones (2.658 euros por habitante). El Sespa dispondrá de 2.633,5 millones y el capítulo de personal, 1.291,8 millones (+7,59 %), el 49 % de su presupuesto.</p>
+                    <p>Entre las partidas: 21 plazas de salud mental (nueve de enfermería especialista), 16 plazas más de formación sanitaria especializada (de 270 a 286), 732,7 millones para atención primaria y 73,99 millones para el plan de listas de espera (+6,85 %). El Sespa cuenta hoy con 21.667 profesionales, unos 900 más que hace un año.</p>
+                    <p class="bol-unidad"><b>Qué hacer el lunes:</b> Las nueve plazas de enfermería de salud mental y las nuevas de FSE son buen argumento para planificar tutorías y rotaciones de 2027.</p>
+                    <p class="bol-fuente">Fuente: Europa Press y Aquí Diario, 3 de diciembre de 2026.</p>
+                    <p class="bol-enlaces"><span class="bol-enlace">Europa Press →</span><span class="bol-enlace">Aquí Diario →</span></p>
+                  </article>
+                  <article class="bol-item">
+                    <p class="bol-tags"><i>6</i><span class="t-ges">Gestión</span></p>
+                    <h5>Calidad de cuidados en Suiza, Países Bajos y Austria: los indicadores sensibles a enfermería como referencia externa</h5>
+                    <p>Un estudio transversal multicéntrico comparó indicadores de calidad sensibles a los cuidados enfermeros (como caídas o lesiones por presión) entre hospitales de tres países con una medición estandarizada.</p>
+                    <p>Los autores defienden usar esas mediciones como referencia externa para detectar fortalezas y áreas de mejora, y recomiendan reforzar la educación al paciente y la colaboración interdisciplinar en todos los indicadores.</p>
+                    <p class="bol-unidad"><b>Qué hacer el lunes:</b> Medir con un método estándar permite compararse fuera; hacerlo dentro de la misma metodología año tras año permite ver si las medidas funcionan.</p>
+                    <p class="bol-fuente">Fuente: Journal of Nursing Management (PubMed 43114765, indexado esta semana).</p>
+                    <p class="bol-enlaces"><a class="bol-enlace" href="https://pubmed.ncbi.nlm.nih.gov/43114765/" target="_blank" rel="noopener noreferrer">Resumen en PubMed →</a><a class="bol-enlace" href="https://doi.org/10.1155/jonm/7959691" target="_blank" rel="noopener noreferrer">Artículo (DOI) →</a></p>
+                  </article>
+                </div>
+
+                <div class="bol-sec s-tec">
+                  <h4>Tecnología e IA en salud</h4>
+                  <article class="bol-item">
+                    <p class="bol-tags"><i>7</i><span class="t-tec">Tecnología</span></p>
+                    <h5>Un agente de IA para el análisis de datos del laboratorio: igual o mejor en 13 de 18 informes</h5>
+                    <p>Un estudio de viabilidad en Journal of Applied Laboratory Medicine probó un sistema de IA «agéntica» en tareas rutinarias de análisis de datos de un laboratorio clínico.</p>
+                    <p>De 18 informes SQL ya existentes, las consultas generadas por el agente fueron equivalentes o mejores en 13; la mayoría de discrepancias se debieron a tareas mal especificadas, no a errores de código. El coste total fue de unos 200 dólares.</p>
+                    <p class="bol-unidad"><b>Qué puedes hacer:</b> La lección práctica: cuanto más clara la petición, mejor el resultado; y siempre con verificación humana.</p>
+                    <p class="bol-fuente">Fuente: Journal of Applied Laboratory Medicine (PubMed 43133822, indexado esta semana).</p>
+                    <p class="bol-enlaces"><a class="bol-enlace" href="https://pubmed.ncbi.nlm.nih.gov/43133822/" target="_blank" rel="noopener noreferrer">Resumen en PubMed →</a><a class="bol-enlace" href="https://doi.org/10.1093/jalm/jfag192" target="_blank" rel="noopener noreferrer">Artículo (DOI) →</a></p>
+                  </article>
+                </div>
+                <p class="bol-mas">En la edición completa siguen «Formación y convocatorias» y «Para desconectar».</p>
+
+                <div class="bol-sec s-breve">
+                  <h4>Hospital de Jove, en breve</h4>
+                  <ul><li><b>1 de diciembre:</b> La lista de espera quirúrgica de Jove bajó a 1.813 pacientes a final de octubre, 167 menos que en septiembre, con una espera media de 120 días (La Nueva España).</li></ul>
+                </div>
+                <div class="bol-sec s-fechas" data-pieza="fechas">
+                  <h4>Fechas a vigilar</h4>
+                  <ul>
+                    <li><b>16, 18 y 19 de diciembre:</b> «Manon Lescaut», de Puccini, en el Teatro Campoamor de Oviedo (Ópera de Oviedo).</li>
+                    <li><b>19, 20 y 21 de diciembre:</b> campaña de donación de sangre «Me das la vida» con el Sporting y el Real Oviedo (Donasturias).</li>
+                  </ul>
+                </div>
+                <div class="bol-sec s-idea">
+                  <h4>Una idea práctica para esta semana</h4>
+                  <p>Haz un recuento rápido de las alarmas que suenan en un turno en dos boxes y cuántas requieren actuar. Ese dato, junto con la carga de trabajo, es el mejor punto de partida para revisar límites por defecto y defender la dotación con números propios.</p>
+                </div>
+                <div class="bol-perso" data-pieza="personaliza">
+                  <h4>Personaliza tu periódico</h4>
+                  <p>¿Quieres cambiar algo de tu periódico? Escríbenos como si hablaras con un amigo: qué quieres cambiar, qué te gustaría que fuera más o menos a fondo, temas que añadir o quitar, o lo que se te ocurra. Lo verás aplicado en tu próxima entrega.</p>
+                  <button type="button" class="bol-boton" data-toast="Se abre un correo ya escrito: solo hay que pulsar Enviar."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Cuéntanos qué cambiarías</button>
+                </div>
+                <div class="bol-nota">
+                  <h4>¿Qué tal este Nuberu?</h4>
+                  <p>Pulsa una nota: se abre un correo ya escrito. Si quieres, antes de enviarlo indica con los números de las piezas qué te gustó más y qué sobra.</p>
+                  <button type="button" class="n-si" data-toast="Gracias: las valoraciones se ven, siempre agregadas, en el panel."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10.5" width="4" height="9.5" rx="1.2"/><path d="M7 11.5l3.6-6.9c.55-1.05 2-1.25 2.75-.35.4.5.55 1.15.4 1.8L13 9.5h5.3c1.35 0 2.35 1.25 2.05 2.55l-1.3 6.15c-.2 1.05-1.1 1.8-2.15 1.8H7"/></svg>Me ha servido</button>
+                  <button type="button" class="n-reg" data-toast="Anotado: «Regular». Así se ajusta la próxima edición."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5h7"/></svg>Regular</button>
+                  <button type="button" class="n-no" data-toast="Anotado: «Flojo». Nuberu aprende de cada valoración."><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(180 12 12)"><rect x="3" y="10.5" width="4" height="9.5" rx="1.2"/><path d="M7 11.5l3.6-6.9c.55-1.05 2-1.25 2.75-.35.4.5.55 1.15.4 1.8L13 9.5h5.3c1.35 0 2.35 1.25 2.05 2.55l-1.3 6.15c-.2 1.05-1.1 1.8-2.15 1.8H7"/></g></svg>Flojo esta semana</button>
+                </div>
+                <footer class="bol-pie">
+                  <p>Un abrazo,<br><b>Nuberu</b></p>
+                  <p class="bol-legal">Resúmenes generados con IA a partir de las fuentes enlazadas.</p>
+                  <p>Preparado para Marta (ejemplo) · lunes 14 de diciembre de 2026<br>Todos los enlaces se comprobaron al preparar esta edición.</p>
+                </footer>
+              </div>
+            </div></div>
+          </div>
+
+          <div class="anatomia a">
+            <h3>Toque cada parte</h3>
+            <div id="anatomia">
+              <button type="button" data-pieza="casa"><i>1</i><span><b>Abre con una noticia de casa</b>Jove, Asturias: lo cercano, primero</span></button>
+              <button type="button" data-pieza="secciones"><i>2</i><span><b>Ordenado por lo que importa</b>Su unidad, gestión, tecnología…</span></button>
+              <button type="button" data-pieza="certeza"><i>3</i><span><b>Dice cuánto fiarse</b>Sesgos y certeza GRADE, sin adornos</span></button>
+              <button type="button" data-pieza="unidad"><i>4</i><span><b>Para tu unidad</b>Lo práctico, atribuido a la fuente</span></button>
+              <button type="button" data-pieza="fuente"><i>5</i><span><b>Fuente con identificador</b>PubMed, DOI y fecha: comprobable</span></button>
+              <button type="button" data-pieza="fechas"><i>6</i><span><b>Fechas e idea práctica</b>Lo que viene y algo para hacer</span></button>
+              <button type="button" data-pieza="personaliza"><i>7</i><span><b>Se personaliza escribiendo</b>Como a un compañero</span></button>
+            </div>
+          </div>
+
+          <div class="niveles-ej a">
+            <div class="tarjeta">
+              <h3>Un artículo, tres niveles</h3>
+              <p class="ej-fuente">La noticia 2 de Marta · Frontiers in Medicine · PubMed 43141051</p>
+              <div class="niveles" id="nivelesEj" role="radiogroup" aria-label="Nivel del resumen de ejemplo"></div>
+              <div class="ej-caja">
+                <p id="ejResumen" aria-live="polite"></p>
+                <p id="ejAviso" class="ej-aviso" aria-live="polite"></p>
+              </div>
+              <div class="ej-pie">
+                <span id="ejGama"></span>
+                <button type="button" class="conmutador" id="honesta" aria-pressed="false"><i aria-hidden="true"></i>¿Y si la fuente fuese una nota breve?</button>
+              </div>
+            </div>
+            <div class="tarjeta quiz" id="quiz">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5L5.5 13.5h5.6l-1.1 8 8.5-11.6h-5.8z" fill="currentColor"/></svg>Pregunta relámpago</h3>
+              <p class="quiz-pregunta">¿Qué certeza tuvo la evidencia de esta revisión?</p>
+              <div class="quiz-opciones">
+                <button type="button" data-op="0">Alta: es concluyente</button>
+                <button type="button" data-op="1">Moderada</button>
+                <button type="button" data-op="2" data-correcta>Baja o muy baja (GRADE)</button>
+              </div>
+              <p id="quizExpl" class="quiz-expl" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7 · fuentes y garantías -->
+      <section class="cap c-fiable" data-cap="7" data-titulo="Fuentes y garantías" aria-labelledby="t7">
+        <header class="cab a"><p class="kicker">07 · Fuentes y garantías</p><h2 id="t7">Sin fuente, no hay noticia</h2></header>
+        <div class="rejilla fiable">
+          <div class="fuentes a">
+            <h3><b class="contar" data-a="112">112</b> fuentes fiables, en cinco familias</h3>
+            <div class="familias" id="familias"></div>
+            <p class="familia-detalle" id="familiaDetalle" aria-live="polite"></p>
+          </div>
+          <div class="verifica a">
+            <div class="verifica-cab">
+              <span class="sello">Antes de enviarla</span>
+              <h3>Anatomía de una noticia</h3>
+              <p>Ratios enfermera-paciente en UCI · Frontiers in Medicine, 2026</p>
+            </div>
+            <div class="escaner" aria-hidden="true"><i></i></div>
+            <ol id="verificacion">
+              <li><b>Fuente del catálogo:</b> indexada en PubMed (PMID 43141051) con su DOI.</li>
+              <li><b>Reciente:</b> indexada esta semana; nada de noticias viejas.</li>
+              <li><b>El enlace lo pone el código, no la IA,</b> y se comprueba al preparar la edición.</li>
+              <li><b>Solo lo que dice la fuente:</b> cifras copiadas tal cual, sin añadir contexto.</li>
+              <li><b>Dice sus límites:</b> sesgo moderado o grave; certeza GRADE baja o muy baja.</li>
+              <li><b>Informa, no prescribe:</b> lo práctico se atribuye a los autores.</li>
+              <li><b>Aviso de IA</b> en cada boletín (Reglamento europeo de IA, art. 50).</li>
+            </ol>
+            <div class="verifica-pie">
+              <button type="button" class="btn suave" id="verificar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4.2h4.2"/></svg>Comprobar otra vez</button>
+              <a class="btn suave" href="https://pubmed.ncbi.nlm.nih.gov/43141051/" target="_blank" rel="noopener noreferrer">Verlo en PubMed<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+            </div>
+          </div>
+        </div>
+        <div class="ia-ve a">
+          <span class="ia-ve-titulo">A la IA solo le llega</span>
+          <span class="si">Especialidad</span><span class="si">Temas</span><span class="si">Nivel</span><span class="si">Textos de las fuentes</span>
+          <span class="ia-ve-titulo">Nunca</span>
+          <span class="no">Su correo</span><span class="no">Datos de pacientes</span>
+          <span class="ia-ve-nota">En el piloto, una persona revisa cada resumen</span>
+        </div>
+      </section>
+
+      <!-- 8 · qué se espera -->
+      <section class="cap c-espera" data-cap="8" data-titulo="Qué se espera" aria-labelledby="t8">
+        <header class="cab a"><p class="kicker">08 · Qué se espera</p><h2 id="t8">Lo que Nuberu tiene que demostrar en el piloto</h2></header>
+        <div class="rejilla espera">
+          <div>
+            <div class="metas">
+              <div class="meta a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><b>Que se lea</b><span>Apertura semanal</span></div>
+              <div class="meta a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><b>Que lleve a la fuente</b><span>Clics en las fuentes</span></div>
+              <div class="meta a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><b>Que se adapte</b><span>Uso de «Más complejo», «Más sencillo» y «Añadir tema»</span></div>
+              <div class="meta a"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10.5" width="4" height="9.5" rx="1.2"/><path d="M7 11.5l3.6-6.9c.55-1.05 2-1.25 2.75-.35.4.5.55 1.15.4 1.8L13 9.5h5.3c1.35 0 2.35 1.25 2.05 2.55l-1.3 6.15c-.2 1.05-1.1 1.8-2.15 1.8H7"/></svg><b>Que sirva</b><span>«¿Te ha servido?» y encuesta anónima</span></div>
+              <div class="meta a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19l5-6 4 3 7-9"/><path d="M15 7h5v5"/></svg><b>Que actualice</b><span>Actualización percibida, antes y después</span></div>
+              <div class="meta a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></svg><b>Que no canse</b><span>Bajas y sus motivos</span></div>
+            </div>
+            <p class="umbral a"><b>Umbrales de éxito:</b> se acuerdan con Dirección antes de empezar. Los datos de uso, siempre agregados: nunca para evaluar a nadie.</p>
+          </div>
+          <div class="calc a">
+            <h3>Calcule el piloto</h3>
+            <label for="participantes"><output id="partVal">50</output> participantes · 12 semanas</label>
+            <input type="range" id="participantes" min="10" max="300" step="10" value="50">
+            <div class="calc-filas">
+              <div><b id="calcBoletines">600</b><span>boletines en todo el piloto</span></div>
+              <div><b id="calcCoste">24–36 €</b><span>de IA en total (0,04–0,06 € por boletín)</span></div>
+              <div class="tachado"><b id="calcPotente">180–300 €</b><span>si todo lo hiciera el modelo más potente, sin compartir nada</span></div>
+              <div><b id="calcHoras">3,3 h</b><span>de revisión humana a la semana</span></div>
+            </div>
+            <p class="calc-nota">Unos 2–3 € por persona y año. Supuestos: un canal por cada 5 personas, 10 resúmenes por canal y semana y 2 minutos por resumen.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9 · plan -->
+      <section class="cap c-plan" data-cap="9" data-titulo="Plan" aria-labelledby="t9">
+        <header class="cab a"><p class="kicker">09 · Plan</p><h2 id="t9">De la demo al hospital, paso a paso</h2></header>
+        <div class="linea a" id="linea">
+          <span class="hoy"><i></i>Hoy: la demo ya funciona</span>
+          <div class="fases" id="fases" role="tablist" aria-label="Fases del plan"></div>
+        </div>
+        <div class="fase-detalle a" id="faseDetalle" role="tabpanel" aria-live="polite"></div>
+        <div class="rejilla plan-abajo">
+          <div class="lista-ok a">
+            <h3>Ya funciona hoy</h3>
+            <ul>
+              <li>Búsqueda en fuentes reales y comprobación de fuentes</li>
+              <li>Resúmenes con IA en tres niveles</li>
+              <li>Correo con sus botones y baja en un clic</li>
+              <li>Envío automático de los lunes</li>
+              <li>Fechas para usted, comprobadas en su fuente</li>
+              <li>Panel de gasto y valoraciones</li>
+            </ul>
+          </div>
+          <div class="lista-pide a">
+            <h3>Qué se pide al hospital</h3>
+            <ul>
+              <li>Aval de Dirección y de Formación</li>
+              <li>Revisión de Protección de Datos y de Sistemas</li>
+              <li>Uno o dos servicios piloto, con un referente cada uno</li>
+              <li>Un canal de difusión interna</li>
+              <li>Informe del Comité de Ética si se publican resultados</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10 · cierre -->
+      <section class="cap c-cierre" data-cap="10" data-titulo="Pruébelo ahora" aria-labelledby="t10">
+        <div class="cierre-texto">
+          <p class="kicker a">10 · Pruébelo ahora</p>
+          <h2 id="t10" class="a">Al día, <span>sin tormentas.</span></h2>
+          <p class="entrada a">Escanee el código y dese de alta con su correo del hospital: el primer boletín lo verá al momento.</p>
+          <div class="qr-tarjeta a">
+            <div id="qr"></div>
+            <div><b>Alta en Nuberu</b><span id="qrUrl"></span></div>
+          </div>
+          <p class="preguntas a">¿Preguntas?</p>
+          <p class="firma a"><b>Proyecto Nuberu</b> · {{hospital}} · coded by Highkey Labs</p>
+        </div>
+        <div class="cierre-nube">
+          <div class="sitio-bocadillo" data-sitio="10"></div>
+          <div class="sitio-nube" data-sitio="10"><svg class="nube-fija" viewBox="22 21 515 445" aria-hidden="true"><path fill="#1084FC" d="{{nube}}"/><rect x="249" y="169" width="123" height="53" rx="26" fill="#fff" transform="rotate(63.3 310 196)"/><rect x="355" y="143" width="123" height="48" rx="24" fill="#fff" transform="rotate(63 416 167)"/></svg></div>
+        </div>
+      </section>
+    </main>
+
+    <nav id="barra" aria-label="Capítulos de la ponencia">
+      <div class="sitio-nube" data-sitio="guia"></div>
+      <div class="sitio-bocadillo" data-sitio="guia"></div>
+      <div id="controles">
+        <button type="button" class="flecha" id="ant" aria-label="Capítulo anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div id="puntos"></div>
+        <button type="button" class="flecha" id="sig" aria-label="Capítulo siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <span id="cuenta" aria-live="polite">01 / 10</span>
+      </div>
+    </nav>
+
+    <div id="nube" aria-hidden="true" title="¡Tócame!">
+      <div class="nube-brillo"></div>
+      <div class="nube-flota">
+        <svg viewBox="22 21 515 445">
+          <defs><linearGradient id="nbG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A8BFF"/><stop offset="1" stop-color="#1084FC"/></linearGradient></defs>
+          <g id="estruja">
+            <path fill="url(#nbG)" d="{{nube}}"/>
+            <g id="ojos">
+              <g transform="translate(310.4 195.7) rotate(63.3)"><rect class="ojo" x="-61.4" y="-26.3" width="122.7" height="52.6" rx="26.3" fill="#fff"/></g>
+              <g transform="translate(416 167) rotate(63)"><rect class="ojo" x="-61.4" y="-23.8" width="122.7" height="47.5" rx="23.75" fill="#fff"/></g>
+            </g>
+            <path id="rayo" d="M300 420 L262 492 L300 492 L276 560 L352 470 L312 470 L336 420 Z" fill="#FF9600"/>
+          </g>
+        </svg>
+        <div id="gotitas"></div>
+      </div>
+    </div>
+    <div id="bocadillo" role="status" aria-live="polite"><span id="bocadilloTexto"></span></div>
+  </div>
+  <div id="destello" aria-hidden="true"></div>
+  <div id="fx" aria-hidden="true"></div>
+  <div id="aviso" role="status" aria-live="polite"></div>
+</div>
+
+<!-- El build sustituye estas líneas por qrcode-generator y el código de la demo en línea -->
+<script src="js/datos.js"></script>
+<script src="js/ponencia.js"></script>
+</body>
+</html>

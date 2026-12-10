@@ -5,7 +5,7 @@ const movil = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 
 export default defineConfig({
   testDir: 'tests',
-  testMatch: 'alta.spec.js',               // la demo conectada tiene su propia configuración (playwright.conectado.config.js)
+  testMatch: ['alta.spec.js', 'ponencia.spec.js'],   // la demo conectada tiene su propia configuración (playwright.conectado.config.js)
   timeout: 120_000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

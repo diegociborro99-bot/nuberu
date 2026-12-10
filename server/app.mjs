@@ -40,7 +40,7 @@ const sinInterno = b => { if (!b) return null; const { suscripcionId, coste, ...
 // usuario y contraseña del panel: misma forma Unicode (una «ñ» puede llegar como un carácter o como n + tilde) y sin espacios sobrantes
 const huella = s => createHash('sha256').update(String(s).normalize('NFC').trim()).digest();
 
-export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, png, iconos = {}, registro = console, ahora = Date.now }) {
+export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, enviarBoletin, enviarCodigo, enviarConfirmacion, pagina, paginaPonencia = null, png, iconos = {}, registro = console, ahora = Date.now }) {
   const trabajos = new Map(), ventanas = new Map(), cola = [], sesiones = new Map(), codigos = new Map(), trabajosAdmin = new Map();
   let activos = 0;
 
@@ -150,6 +150,10 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
     if (m === 'GET' && (ruta === '/' || ruta === '/index.html')) {
       // los enlaces del correo (?t=…&accion=…) solo abren la página: el cambio lo pide la página con JavaScript
       return responder(res, 200, pagina(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'" });
+    }
+    if (m === 'GET' && paginaPonencia && ['/ponencia', '/ponencia/', '/ponencia.html'].includes(ruta)) {
+      // demo interactiva de la ponencia: estática, no toca la API ni los datos de nadie
+      return responder(res, 200, paginaPonencia(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'" });
     }
     if (m === 'GET' && ruta === '/salud') return responder(res, 200, 'ok');
     // «¿Te ha servido?» desde el correo: la página no vota al abrirse; su JavaScript manda el voto (con el token de la dirección)
