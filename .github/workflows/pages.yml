@@ -1,4 +1,4 @@
-# Publica dist/ en GitHub Pages.
+# Publica dist/ en GitHub Pages: la demo de la ponencia como portada y la web de alta en alta.html (sin servidor).
 # Antes de usarlo: Settings → Pages → Source: «GitHub Actions».
 # Se ejecuta a mano (Actions → «Publicar en GitHub Pages» → Run workflow) o en cada push a main
 # si se crea la variable de repositorio PUBLICAR_EN_PAGES con el valor true.
@@ -29,7 +29,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: npm run build -- --pages   # la portada es la demo de la ponencia; la web de alta, alta.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

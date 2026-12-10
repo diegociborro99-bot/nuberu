@@ -1,9 +1,13 @@
 // Demo de la ponencia (dist/ponencia.html): los 11 capítulos en todos los tamaños de pantalla, de día y de noche,
 // sin scroll de página, sin elementos fuera de su capítulo ni solapes con la barra; y lo interactivo, funcionando.
 import { test as base, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import http from 'node:http';
+import { once } from 'node:events';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { construir } from '../scripts/build.mjs';
 
 const test = base.extend({ modo: ['dia', { option: true }] });
 const PONENCIA = pathToFileURL(path.resolve('dist/ponencia.html')).href;
@@ -305,4 +309,34 @@ test.describe('interacción', () => {
     await expect(page.locator('#qrUrl')).toHaveText('nuberu.ejemplo.org');
     await expect(page.locator('.cap.on')).toContainText(hospital);
   });
+});
+
+test('publicada en GitHub Pages: la demo es la portada y la web de alta, alta.html', async ({ page }) => {
+  test.skip(test.info().project.name !== 'escritorio', 'con un tamaño basta');
+  const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-pages-'));
+  await construir({ silencioso: true, pages: true, salida: dir });
+  // como GitHub Pages: la web en una carpeta (/nuberu/), y la carpeta sirve su index.html
+  const servidor = http.createServer((req, res) => {
+    const archivo = new URL(req.url, 'http://x').pathname.replace(/^\/nuberu\//, '') || 'index.html';
+    if (!/^[\w-]+\.html$/.test(archivo) || !existsSync(path.join(dir, archivo))) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(readFileSync(path.join(dir, archivo)));
+  }).listen(0, '127.0.0.1');
+  await once(servidor, 'listening');
+  const sitio = `127.0.0.1:${servidor.address().port}/nuberu/`, base = `http://${sitio}`;
+  try {
+    // la dirección principal abre la demo, sin pedir ningún correo
+    await page.goto(base);
+    await expect(page.locator('.cap.on')).toHaveAttribute('data-cap', '1');
+    await expect(page.locator('#p-email')).toHaveCount(0);
+    // el móvil del alta y los QR van a alta.html (no a la portada, que ahora es la propia demo)
+    await page.goto(`${base}#10`);
+    await expect(page.locator('#ensayoMarco')).toHaveAttribute('src', `${base}alta.html?ensayo&dia`);
+    await expect(page.frameLocator('#ensayoMarco').locator('#emailHint')).toContainText('Modo ensayo');
+    await expect(page.locator('#qrEnsayoUrl')).toHaveText(`${sitio}alta.html?ensayo`);
+    await page.goto(`${base}ponencia.html#11`);   // la dirección antigua de la demo sigue funcionando
+    await expect(page.locator('#qrUrl')).toHaveText(`${sitio}alta.html`);
+    // abierta con doble clic, el móvil usa el alta.html de al lado
+    await page.goto(`${pathToFileURL(path.join(dir, 'index.html')).href}#10`);
+    await expect(page.locator('#ensayoMarco')).toHaveAttribute('src', 'alta.html?ensayo&dia');
+  } finally { servidor.close(); rmSync(dir, { recursive: true, force: true }); }
 });

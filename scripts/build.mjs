@@ -3,6 +3,9 @@
 // Las dos funcionan sin conexión:
 //   dist/index.html     la web de alta (la que sirve el servidor en /)
 //   dist/ponencia.html  la demo interactiva para la ponencia (en /ponencia)
+// Con --pages (lo que se publica en GitHub Pages, sin servidor), la portada es la demo:
+//   dist/index.html y dist/ponencia.html  la demo de la ponencia
+//   dist/alta.html                        la web de alta
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,9 +46,10 @@ function enLinea(html, archivo, cambios) {
   return html.replace(/<!-- El build sustituye[^>]*-->\n/g, ''); // notas solo útiles en el código fuente
 }
 
-/** Construye las dos páginas, las escribe en dist/ (o en «salida») y las devuelve: { index, ponencia }.
- *  Sin bloque «ponencia» en la configuración, ponencia es null (y se borra la de una configuración anterior). */
-export async function construir({ silencioso = false, config: dada = null, salida = path.join(ROOT, 'dist') } = {}) {
+/** Construye las dos páginas, las escribe en dist/ (o en «salida») y las devuelve: { index (la web de alta), ponencia }.
+ *  Sin bloque «ponencia» en la configuración, ponencia es null (y se borra la de una configuración anterior).
+ *  Con pages, la portada (index.html) es la demo de la ponencia y la web de alta va en alta.html. */
+export async function construir({ silencioso = false, config: dada = null, salida = path.join(ROOT, 'dist'), pages = false } = {}) {
   const config = validarConfig(dada ?? JSON.parse(await leer('nuberu.config.json')));
 
   const svg = await leer('src', 'assets', 'nuberu.svg');
@@ -73,21 +77,25 @@ export async function construir({ silencioso = false, config: dada = null, salid
   ]);
 
   // 2 · demo de la ponencia: datos.js + ponencia.js, con CONFIG (sin datos del servidor: funciona igual con doble clic)
-  const ponencia = config.ponencia && await paginaPonencia(config, { nube, fuentes, qr, datos });
+  const demoEnPortada = Boolean(pages && config.ponencia);
+  const ponencia = config.ponencia ? await paginaPonencia(config, { nube, fuentes, qr, datos, alta: demoEnPortada ? 'alta.html' : null }) : null;
 
+  // cada archivo con su página; los que no tocan en esta forma se borran (de una construcción anterior)
+  const archivos = { 'index.html': demoEnPortada ? ponencia : index, 'ponencia.html': ponencia, 'alta.html': demoEnPortada ? index : null };
   await mkdir(salida, { recursive: true });
-  await Promise.all([
-    writeFile(path.join(salida, 'index.html'), index),
-    ponencia ? writeFile(path.join(salida, 'ponencia.html'), ponencia) : rm(path.join(salida, 'ponencia.html'), { force: true }),
-  ]);
-  if (!silencioso) for (const [n, h] of [['index', index], ['ponencia', ponencia]]) console.log(h ? `${path.relative(ROOT, salida)}/${n}.html · ${Math.round(Buffer.byteLength(h) / 1024)} KB` : `${n}.html: sin bloque «ponencia» en nuberu.config.json, no se genera`);
-  return { index, ponencia: ponencia || null };
+  await Promise.all(Object.entries(archivos).map(([f, h]) => h ? writeFile(path.join(salida, f), h) : rm(path.join(salida, f), { force: true })));
+  if (!silencioso) {
+    for (const [f, h] of Object.entries(archivos)) if (h) console.log(`${path.relative(ROOT, salida)}/${f} · ${Math.round(Buffer.byteLength(h) / 1024)} KB · ${h === index ? 'web de alta' : 'demo de la ponencia'}`);
+    if (!ponencia) console.log('Sin bloque «ponencia» en nuberu.config.json: no se genera la demo de la ponencia');
+  }
+  return { index, ponencia };
 }
 
-async function paginaPonencia(config, { nube, fuentes, qr, datos }) {
+/** La demo de la ponencia. «alta»: dónde está la web de alta, si no es la raíz del sitio (en GitHub Pages, alta.html). */
+async function paginaPonencia(config, { nube, fuentes, qr, datos, alta }) {
   const { evento, ponente = '', cargo = '' } = config.ponencia;
   const varsPonencia = { nube, hospital: config.hospital, evento, ponente, cargo };
-  const jsPonencia = `(() => {\n'use strict';\nconst CONFIG = ${JSON.stringify({ hospital: config.hospital, ponencia: config.ponencia })};\n${datos}\n${await leer('src', 'js', 'ponencia.js')}\n})();`;
+  const jsPonencia = `(() => {\n'use strict';\nconst CONFIG = ${JSON.stringify({ hospital: config.hospital, ponencia: config.ponencia, ...(alta && { alta }) })};\n${datos}\n${await leer('src', 'js', 'ponencia.js')}\n})();`;
   return enLinea(rellenar(await leer('src', 'ponencia.html'), varsPonencia, 'src/ponencia.html'), 'src/ponencia.html', [
     ['<link rel="stylesheet" href="ponencia.css">', `<style>\n${fuentes}\n${await leer('src', 'ponencia.css')}</style>`],
     ['<script src="js/datos.js"></script>\n<script src="js/ponencia.js"></script>', `${qr}\n<script>\n${jsPonencia}\n</script>`],
@@ -100,5 +108,5 @@ export async function build(opciones) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  construir().catch(e => { console.error(`✗ ${e.message}`); process.exit(1); });
+  construir({ pages: process.argv.includes('--pages') }).catch(e => { console.error(`✗ ${e.message}`); process.exit(1); });
 }

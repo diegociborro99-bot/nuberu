@@ -230,7 +230,7 @@ La configuración de ejemplo corresponde a la Fundación Hospital de Jove (Gijó
 
 ## Publicar solo la interfaz en GitHub Pages
 
-El flujo **Publicar en GitHub Pages** publica `dist/index.html` como prototipo estático, sin servidor, y la demo de la ponencia en `/ponencia.html`:
+El flujo **Publicar en GitHub Pages** construye con `npm run build -- --pages` y publica, sin servidor, la **demo de la ponencia como portada** (también en `/ponencia.html`) y la web de alta en **`/alta.html`**, como prototipo estático: se recorre entera, pero no guarda suscripciones ni envía correos. El móvil del capítulo «El alta» y los QR apuntan a `/alta.html`.
 
 1. **Settings → Pages → Source: GitHub Actions**.
 2. **Actions → Publicar en GitHub Pages → Run workflow**. Para publicar en cada push a `main`, crea la variable de repositorio `PUBLICAR_EN_PAGES=true`.

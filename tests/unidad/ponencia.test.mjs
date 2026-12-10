@@ -37,6 +37,23 @@ test('build: sin bloque «ponencia» en la configuración, solo la web de alta (
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('build para GitHub Pages (--pages): la demo es la portada y la web de alta pasa a alta.html', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-pages-'));
+  const leerDe = f => readFileSync(path.join(dir, f), 'utf8');
+  try {
+    const r = await construir({ silencioso: true, pages: true, salida: dir });
+    assert.match(leerDe('index.html'), /data-cap="1"/);
+    assert.equal(leerDe('ponencia.html'), leerDe('index.html'), 'la dirección antigua de la demo sigue funcionando');
+    assert.equal(leerDe('alta.html'), r.index);
+    assert.match(leerDe('index.html'), /"alta":"alta\.html"/, 'la demo sabe dónde está la web de alta');
+    // sin --pages, como siempre: la web de alta en la portada, y fuera el alta.html de antes
+    const normal = await construir({ silencioso: true, salida: dir });
+    assert.match(leerDe('index.html'), /id="p-email"/);
+    assert.ok(!existsSync(path.join(dir, 'alta.html')));
+    assert.doesNotMatch(normal.ponencia, /"alta":/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('ponencia: evento, ponente y hospital de nuberu.config.json, y los 11 capítulos', async () => {
   const { ponencia } = await construir({ silencioso: true });
   assert.ok(centro.ponencia?.evento, 'nuberu.config.json: falta ponencia.evento');
