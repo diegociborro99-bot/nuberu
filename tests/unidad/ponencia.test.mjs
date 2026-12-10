@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { construir } from '../../scripts/build.mjs';
@@ -18,6 +18,23 @@ test('build: genera la página de la alta y la de la ponencia, cada una en su ar
   assert.equal(readFileSync('dist/ponencia.html', 'utf8'), ponencia);
   assert.match(index, /id="p-email"/);
   assert.doesNotMatch(index, /data-cap=/);
+  // la web de alta solo lleva su configuración, no los datos de la ponencia
+  for (const t of [centro.ponencia.evento, centro.ponencia.ponente]) assert.ok(!index.includes(t), `la web de alta incluye «${t}»`);
+});
+
+test('build: sin bloque «ponencia» en la configuración, solo la web de alta (y fuera la ponencia vieja de dist)', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-build-'));
+  try {
+    writeFileSync(path.join(dir, 'ponencia.html'), 'de otra configuración');
+    const { ponencia: _, ...sinPonencia } = centro;
+    const r = await construir({ silencioso: true, config: sinPonencia, salida: dir });
+    assert.equal(r.ponencia, null);
+    assert.match(r.index, /id="p-email"/);
+    assert.equal(readFileSync(path.join(dir, 'index.html'), 'utf8'), r.index);
+    assert.ok(!existsSync(path.join(dir, 'ponencia.html')), 'queda una ponencia vieja en la salida');
+    // con el bloque, el evento sigue siendo obligatorio
+    await assert.rejects(construir({ silencioso: true, config: { ...centro, ponencia: { ponente: 'X' } }, salida: dir }), /ponencia\.evento/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('ponencia: evento, ponente y hospital de nuberu.config.json, y los 11 capítulos', async () => {

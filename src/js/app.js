@@ -554,8 +554,11 @@ $$('.overlay').forEach(o => {
   o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-close]')) closeOverlay(o.id); });
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') $$('.overlay.on').forEach(o => closeOverlay(o.id)); });
-// dentro de la ponencia, el mando de presentaciones (Av Pág / Re Pág) sigue pasando de capítulo aunque el foco esté aquí
-if (ENSAYO && window.parent !== window) addEventListener('keydown', e => { if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); parent.postMessage({ nuberu: 'tecla', tecla: e.key }, '*'); } });
+// dentro de la ponencia, el mando de presentaciones (Av Pág / Re Pág) sigue pasando de capítulo aunque el foco esté aquí,
+// y solo eso: se recoge antes que nadie (captura) para que la lista de especialidades no pase de página a la vez
+if (ENSAYO && window.parent !== window) addEventListener('keydown', e => { if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); e.stopPropagation(); parent.postMessage({ nuberu: 'tecla', tecla: e.key }, '*'); } }, true);
+// …y sigue su tema (día o noche) sin recargarse
+if (ENSAYO && window.parent !== window) addEventListener('message', e => { if (e.source === parent && e.data?.nuberu === 'tema') setTheme(!!e.data.noche); });
 $('#openPrivacy').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openOverlay('privacy'); });
 
 /* ---------------- paginación sin scroll ---------------- */

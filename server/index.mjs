@@ -48,7 +48,7 @@ const app = crearApp({
   config, almacen, ia, agenda,
   crearBoletin: (sus, { progreso }) => generar(sus, { progreso }),
   enviarBoletin, enviarCodigo: enviarBoletin.codigo, enviarConfirmacion: enviarBoletin.confirmacion,
-  pagina: () => html, paginaPonencia: () => ponencia,
+  pagina: () => html, paginaPonencia: ponencia ? () => ponencia : null,   // sin bloque «ponencia» en la configuración, /ponencia da 404
   png: readFileSync(path.join(RAIZ, 'src', 'assets', 'nuberu-correo.png')),
   iconos: Object.fromEntries(Object.keys(ICONOS_CORREO).map(n => [n, readFileSync(path.join(RAIZ, 'src', 'assets', 'iconos', `${n}.png`))])),
 });
@@ -75,7 +75,7 @@ if (config.adminCorta) console.warn('Aviso: NUBERU_ADMIN_CONTRASENA tiene menos 
 const servidor = http.createServer(app).listen(config.puerto, config.host, () => {
   console.log(`Nuberu en http://${config.host}:${config.puerto}${pruebas ? ' · MODO PRUEBAS' : ''}`);
   console.log(`  IA: ${ia?.modelos ? `sí (ligero ${ia.modelos.ligero} · intermedio ${ia.modelos.intermedio} · potente ${ia.modelos.potente})` : ia ? 'simulada' : 'no (plan B: textos de las fuentes sin resumir)'} · correo: ${config.resendKey && !pruebas ? `Resend (${config.remitente})` : `buzón local en ${path.join(config.dataDir, 'correos')}`}`);
-  console.log(`  demo de la ponencia: http://${config.host}:${config.puerto}/ponencia`);
+  if (ponencia) console.log(`  demo de la ponencia: http://${config.host}:${config.puerto}/ponencia`);
   console.log(`  enlaces: ${config.urlPublica || 'según la dirección de cada petición (defina NUBERU_URL en producción)'} · datos: ${config.dataDir}`);
   console.log(`  envío de los lunes: ${semanalActivo && config.urlPublica ? `sí (preparación a las ${config.semanal.horaPreparar}:00, envío a las ${config.semanal.horaEnvio}:00, hora de Madrid)` : 'no'} · panel de gasto: ${config.admin ? `/admin (usuario ${config.admin.usuario})` : 'no (defina NUBERU_ADMIN_CONTRASENA)'}`);
 });

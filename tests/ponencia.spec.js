@@ -109,8 +109,47 @@ test.describe('interacción', () => {
     await page.keyboard.type('lab ');
     await page.keyboard.press('ArrowRight');
     expect(await capActual(page)).toBe('4');
+    // …pero el mando de presentaciones (Av Pág / Re Pág) manda siempre, aunque el foco esté en un control
+    await page.keyboard.press('PageDown'); await page.waitForTimeout(300);
+    expect(await capActual(page)).toBe('5');
+    await page.keyboard.press('2'); await page.waitForTimeout(300);
+    await page.click('#horas');
+    await page.keyboard.press('PageDown'); await page.waitForTimeout(300);
+    expect(await capActual(page)).toBe('3');
+    await page.keyboard.press('8'); await page.waitForTimeout(300);
+    await page.click('#participantes');
+    await page.keyboard.press('PageUp'); await page.waitForTimeout(300);
+    expect(await capActual(page)).toBe('7');
+    // con el teclado dentro de un grupo de opciones, las flechas eligen la opción vecina (como manda ARIA), sin pasar de capítulo
+    await page.keyboard.press('4'); await page.waitForTimeout(300);
+    const nivel = page.locator('#simNiveles [aria-checked="true"]');
+    const antes = +await nivel.getAttribute('data-nivel'), total = await page.locator('#simNiveles [role=radio]').count();
+    await nivel.focus();
+    await page.keyboard.press('ArrowRight');
+    expect(await capActual(page)).toBe('4');
+    await expect(nivel).toHaveAttribute('data-nivel', String((antes + 1) % total));
+    await expect(nivel).toBeFocused();
+    // con el ratón (el ponente pulsa una opción y sigue), las flechas siguen pasando de capítulo
+    await page.click('#simNiveles [data-nivel="0"]');
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300);
+    expect(await capActual(page)).toBe('5');
     await page.click('#puntos button[data-ir="9"]'); await page.waitForTimeout(300);
     expect(await capActual(page)).toBe('9');
+  });
+
+  test('deslizar de lado también en la escena, en una tableta o un portátil táctil', async ({ browser }) => {
+    test.skip(test.info().project.name !== 'escritorio', 'con un tamaño basta');
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.goto(`${PONENCIA}#2`);
+    await expect(page.locator('#deck')).toHaveAttribute('data-modo', 'escena');
+    const r = await page.locator('#t2').boundingBox(), y = r.y + r.height / 2, x0 = 700, x1 = 300;
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+    for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 10, y }] }); await page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('#deck')).toHaveAttribute('data-actual', '3');
+    await ctx.close();
   });
 
   test('el problema: contador de PubMed en directo y horas de lectura', async ({ page }) => {
@@ -209,6 +248,19 @@ test.describe('interacción', () => {
     await alta.locator('#consentWrap .box').click();
     await alta.locator('#p-email button[type=submit]').click();
     await expect(alta.locator('#app')).toHaveAttribute('data-step', 'spec');
+    // el mando, con el foco en una especialidad: pasa de capítulo, y nada más (la lista no pasa de página a la vez)
+    const primera = () => alta.locator('#specGrid .chip:not([hidden])').first();
+    const especialidad = await primera().textContent();
+    await primera().press('PageDown');
+    await expect(page.locator('#deck')).toHaveAttribute('data-actual', '11');
+    await expect(primera()).toHaveText(especialidad);
+    await page.click('#ant');
+    await expect(page.locator('#deck')).toHaveAttribute('data-actual', '10');
+    // cambiar a modo noche no borra lo que lleva hecho el voluntario: la web de alta cambia de tema sin recargarse
+    await page.click('#modo');
+    await expect(alta.locator('html')).toHaveAttribute('data-theme', 'night');
+    await expect(alta.locator('#app')).toHaveAttribute('data-step', 'spec');
+    await page.locator('#ensayoMarco').scrollIntoViewIfNeeded();   // al volver al capítulo, empieza arriba
     await alta.locator('#seg button[data-prof=enf]').click();
     await alta.locator('#q').fill('laborat'); await alta.locator('#q').press('Enter');
     await expect(alta.locator('#app')).toHaveAttribute('data-step', 'topics');
@@ -235,6 +287,16 @@ test.describe('interacción', () => {
     await page.goto(`${PONENCIA}?url=https://nuberu.ejemplo.org/#10`);
     await expect(page.locator('#qrEnsayo svg')).toHaveCount(1);
     await expect(page.locator('#qrEnsayoUrl')).toHaveText('nuberu.ejemplo.org/?ensayo');
+    // con un #fragmento en la dirección, ?ensayo va antes que él: detrás, el QR del ensayo abriría el alta de verdad
+    await page.goto(`${PONENCIA}?url=https://nuberu.ejemplo.org/%23alta#10`);
+    await expect(page.locator('#qrEnsayoUrl')).toHaveText('nuberu.ejemplo.org/?ensayo#alta');
+    // una dirección que no se puede leer no da QR (ni rompe la página)
+    const errores = [];
+    page.on('pageerror', e => errores.push(String(e)));
+    await page.goto(`${PONENCIA}?url=https://[nuberu.ejemplo.org#10`);
+    await expect(page.locator('#qrEnsayo svg')).toHaveCount(0);
+    await expect(page.locator('#qrEnsayoUrl')).toContainText('dirección web');
+    expect(errores).toEqual([]);
     await page.goto(`${PONENCIA}#11`);
     await expect(page.locator('#qr svg')).toHaveCount(0);
     await expect(page.locator('#qrUrl')).toContainText('dirección web');

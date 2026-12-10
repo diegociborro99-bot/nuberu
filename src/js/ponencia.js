@@ -56,7 +56,8 @@ function tema(n) {
   b.innerHTML = n ? ICON.sol : ICON.luna;
   b.setAttribute('aria-pressed', String(n));
   b.setAttribute('aria-label', n ? 'Activar modo día' : 'Activar modo noche');
-  if (marco.getAttribute('src')) marco.src = srcEnsayo();   // la web de alta del capítulo 10, con el mismo tema
+  // la web de alta del capítulo 10 cambia de tema sin recargarse (no se pierde lo que lleve hecho el voluntario)
+  if (marco.getAttribute('src')) marco.contentWindow?.postMessage({ nuberu: 'tema', noche: n }, '*');
   if (n && !$('#cielo').children.length) {
     let h = '';
     for (let i = 0; i < 70; i++) { const s = 1 + Math.random() * 2.2; h += `<i class="estrella" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${s}px;height:${s}px;animation-delay:${-Math.random() * 4}s"></i>`; }
@@ -238,15 +239,29 @@ function ir(n, { instantaneo = false } = {}) {
   ENTRAR[n]?.();
 }
 addEventListener('hashchange', () => ir(parseInt(location.hash.slice(1), 10)));
+// flechas dentro de un grupo de opciones: siguiente o anterior
+const FLECHAS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
-  const t = e.target;
+  const t = e.target, k = e.key;
+  // el mando de presentaciones (Av Pág / Re Pág) manda siempre, aunque el foco esté en un control
+  if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); ir(actual + (k === 'PageDown' ? 1 : -1)); return; }
   if (t.closest?.('input,textarea,select,[contenteditable]')) return;   // escribiendo o moviendo un control, las teclas son suyas
-  if ((e.key === ' ' || e.key === 'Enter') && t.closest?.('button,a')) return;
-  const k = e.key;
+  if ((k === ' ' || k === 'Enter') && t.closest?.('button,a')) return;
+  // con el teclado en un grupo de opciones (radio o pestañas), las flechas eligen la vecina, como manda ARIA;
+  // si el ponente la pulsó con el ratón (sin foco visible), siguen pasando de capítulo
+  const opcion = t.closest?.('[role=radio],[role=tab]'), grupo = opcion?.closest('[role=radiogroup],[role=tablist]');
+  if (grupo && k in FLECHAS && opcion.matches(':focus-visible')) {
+    const todas = $$('[role=radio],[role=tab]', grupo).filter(b => !b.disabled && b.offsetParent);
+    const vecina = todas[(todas.indexOf(opcion) + FLECHAS[k] + todas.length) % todas.length];
+    e.preventDefault(); vecina.click();
+    // algunos grupos se vuelven a pintar al elegir: el foco, a la opción elegida
+    (vecina.isConnected ? vecina : $('[aria-checked="true"],[aria-selected="true"]', grupo))?.focus();
+    return;
+  }
   let n = null;
-  if (['ArrowRight', 'PageDown', ' '].includes(k)) n = actual + 1;
-  else if (['ArrowLeft', 'PageUp'].includes(k)) n = actual - 1;
+  if (k === 'ArrowRight' || k === ' ') n = actual + 1;
+  else if (k === 'ArrowLeft') n = actual - 1;
   else if (k === 'Home') n = 1;
   else if (k === 'End') n = NUM_CAP;
   else if (/^[0-9]$/.test(k)) n = k === '0' ? 10 : +k;
@@ -737,10 +752,11 @@ SALIR[10] = () => { if (document.activeElement === marco) marco.blur(); };
 /* ================= 11 · cierre: QR a la web de alta ================= */
 function urlAlta() {
   const p = params.get('url');
-  if (p && /^https?:\/\/[^\s/]+\.[^\s]+/.test(p)) return p;
+  if (p && /^https?:\/\/[^\s/]+\.[^\s]+/.test(p)) try { new URL(p); return p; } catch { /* no se puede leer: sin QR */ }
   return RAIZ;   // abierta con doble clic, sin ?url=: no hay dirección que enlazar
 }
-const conEnsayo = u => `${u}${u.includes('?') ? '&' : '?'}ensayo`;
+// ?ensayo, antes del #fragmento si lo hay (detrás no contaría, y el QR abriría el alta de verdad)
+const conEnsayo = u => { const x = new URL(u); x.search = x.search ? `${x.search}&ensayo` : '?ensayo'; return x.href; };
 function qrSvg(texto, etiqueta = 'Código QR de la web de alta') {
   const qr = qrcode(0, 'M'); qr.addData(texto); qr.make();
   const n = qr.getModuleCount(), m = 2, t = n + m * 2;

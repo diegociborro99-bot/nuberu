@@ -3,7 +3,7 @@
 // Las dos funcionan sin conexión:
 //   dist/index.html     la web de alta (la que sirve el servidor en /)
 //   dist/ponencia.html  la demo interactiva para la ponencia (en /ponencia)
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { minify } from 'terser';
@@ -15,11 +15,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 const FUENTES = [['Poppins', 500], ['Poppins', 600], ['Poppins', 700], ['Inter', 400], ['Inter', 500], ['Inter', 600], ['Inter', 700]];
 
-async function leerConfig() {
-  const config = JSON.parse(await leer('nuberu.config.json'));
+/** Comprueba la configuración del centro. El bloque «ponencia» es opcional: sin él no se genera la demo de la ponencia. */
+function validarConfig(config) {
   for (const k of ['hospital', 'dpd']) if (typeof config[k] !== 'string' || !config[k].trim()) throw new Error(`nuberu.config.json: falta «${k}»`);
   if (!Array.isArray(config.dominios) || !config.dominios.length) throw new Error('nuberu.config.json: «dominios» debe ser una lista con al menos un dominio');
-  const p = config.ponencia ?? {};
+  const p = config.ponencia;
+  if (p == null) return config;
   if (typeof p.evento !== 'string' || !p.evento.trim()) throw new Error('nuberu.config.json: falta «ponencia.evento» (nombre de la jornada de la demo de la ponencia)');
   for (const k of ['ponente', 'cargo']) if (p[k] != null && typeof p[k] !== 'string') throw new Error(`nuberu.config.json: «ponencia.${k}» debe ser un texto`);
   return config;
@@ -42,9 +43,10 @@ function enLinea(html, archivo, cambios) {
   return html.replace(/<!-- El build sustituye[^>]*-->\n/g, ''); // notas solo útiles en el código fuente
 }
 
-/** Construye las dos páginas, las escribe en dist/ y las devuelve: { index, ponencia }. */
-export async function construir({ silencioso = false } = {}) {
-  const config = await leerConfig();
+/** Construye las dos páginas, las escribe en dist/ (o en «salida») y las devuelve: { index, ponencia }.
+ *  Sin bloque «ponencia» en la configuración, ponencia es null (y se borra la de una configuración anterior). */
+export async function construir({ silencioso = false, config: dada = null, salida = path.join(ROOT, 'dist') } = {}) {
+  const config = validarConfig(dada ?? JSON.parse(await leer('nuberu.config.json')));
 
   const svg = await leer('src', 'assets', 'nuberu.svg');
   const nube = svg.match(/id="body"[^>]*\sd="([^"]+)"/)?.[1];
@@ -64,25 +66,32 @@ export async function construir({ silencioso = false } = {}) {
 
   // 1 · web de alta: datos.js + app.js + servidor.js en un mismo ámbito, con CONFIG
   const varsAlta = { nube, dominio: config.dominios[0], dpd: config.dpd, hospital: config.hospital };
-  const jsAlta = `(() => {\n'use strict';\nconst CONFIG = ${JSON.stringify(config)};\n${datos}\n${await leer('src', 'js', 'app.js')}\n${await leer('src', 'js', 'servidor.js')}\n})();`;
+  const jsAlta = `(() => {\n'use strict';\nconst CONFIG = ${JSON.stringify({ hospital: config.hospital, dominios: config.dominios })};\n${datos}\n${await leer('src', 'js', 'app.js')}\n${await leer('src', 'js', 'servidor.js')}\n})();`;
   const index = enLinea(rellenar(await leer('src', 'index.html'), varsAlta, 'src/index.html'), 'src/index.html', [
     ['<link rel="stylesheet" href="styles.css">', `<style>\n${fuentes}\n${await leer('src', 'styles.css')}</style>`],
     ['<script src="js/datos.js"></script>\n<script src="js/app.js"></script>\n<script src="js/servidor.js"></script>', `${qr}\n<script>\n${jsAlta}\n</script>`],
   ]);
 
   // 2 · demo de la ponencia: datos.js + ponencia.js, con CONFIG (sin datos del servidor: funciona igual con doble clic)
+  const ponencia = config.ponencia && await paginaPonencia(config, { nube, fuentes, qr, datos });
+
+  await mkdir(salida, { recursive: true });
+  await Promise.all([
+    writeFile(path.join(salida, 'index.html'), index),
+    ponencia ? writeFile(path.join(salida, 'ponencia.html'), ponencia) : rm(path.join(salida, 'ponencia.html'), { force: true }),
+  ]);
+  if (!silencioso) for (const [n, h] of [['index', index], ['ponencia', ponencia]]) console.log(h ? `${path.relative(ROOT, salida)}/${n}.html · ${Math.round(Buffer.byteLength(h) / 1024)} KB` : `${n}.html: sin bloque «ponencia» en nuberu.config.json, no se genera`);
+  return { index, ponencia: ponencia || null };
+}
+
+async function paginaPonencia(config, { nube, fuentes, qr, datos }) {
   const { evento, ponente = '', cargo = '' } = config.ponencia;
   const varsPonencia = { nube, hospital: config.hospital, evento, ponente, cargo };
   const jsPonencia = `(() => {\n'use strict';\nconst CONFIG = ${JSON.stringify({ hospital: config.hospital, ponencia: config.ponencia })};\n${datos}\n${await leer('src', 'js', 'ponencia.js')}\n})();`;
-  const ponencia = enLinea(rellenar(await leer('src', 'ponencia.html'), varsPonencia, 'src/ponencia.html'), 'src/ponencia.html', [
+  return enLinea(rellenar(await leer('src', 'ponencia.html'), varsPonencia, 'src/ponencia.html'), 'src/ponencia.html', [
     ['<link rel="stylesheet" href="ponencia.css">', `<style>\n${fuentes}\n${await leer('src', 'ponencia.css')}</style>`],
     ['<script src="js/datos.js"></script>\n<script src="js/ponencia.js"></script>', `${qr}\n<script>\n${jsPonencia}\n</script>`],
   ]);
-
-  await mkdir(path.join(ROOT, 'dist'), { recursive: true });
-  await Promise.all([writeFile(path.join(ROOT, 'dist', 'index.html'), index), writeFile(path.join(ROOT, 'dist', 'ponencia.html'), ponencia)]);
-  if (!silencioso) for (const [n, h] of [['index', index], ['ponencia', ponencia]]) console.log(`dist/${n}.html · ${Math.round(Buffer.byteLength(h) / 1024)} KB`);
-  return { index, ponencia };
 }
 
 /** Compatibilidad: construye las dos páginas y devuelve la de alta. */

@@ -72,7 +72,8 @@ svg{display:block}
 .redondo svg{width:21px;height:21px}
 
 #capitulos{position:absolute;left:56px;right:56px;top:72px;height:650px}
-.cap{position:absolute;inset:0;opacity:0;visibility:hidden;transform:translateX(var(--x,60px));
+/* touch-action: el deslizar de lado es de la demo (pasar de capítulo), también en la escena de una tableta o un portátil táctil */
+.cap{position:absolute;inset:0;opacity:0;visibility:hidden;transform:translateX(var(--x,60px));touch-action:pan-y;
   transition:opacity .45s var(--ease),transform .8s var(--ease),visibility 0s linear .8s}
 .cap.on{opacity:1;visibility:visible;transform:none;transition:opacity .55s var(--ease) .06s,transform .8s var(--ease) .06s,visibility 0s}
 /* entrada escalonada de los elementos del capítulo: animación sin relleno final, para no pisar los efectos al pasar el ratón */
@@ -592,7 +593,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 [data-modo="flujo"] .herramientas{margin-left:auto}
 [data-modo="flujo"] .redondo{width:40px;height:40px}
 [data-modo="flujo"] #capitulos{left:0;right:0;top:54px;bottom:64px;height:auto}
-[data-modo="flujo"] .cap{overflow-y:auto;overflow-x:hidden;padding:10px 16px 28px;touch-action:pan-y}
+[data-modo="flujo"] .cap{overflow-y:auto;overflow-x:hidden;padding:10px 16px 28px}
 [data-modo="flujo"] #barra{height:64px;padding:0 10px;gap:8px;background:var(--bg);border-top:1px solid var(--line)}
 [data-modo="flujo"] #barra .sitio-nube{width:50px;height:43px}
 [data-modo="flujo"] #barra .sitio-bocadillo{display:none}
