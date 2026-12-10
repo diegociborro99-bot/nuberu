@@ -452,11 +452,37 @@
         </div>
       </section>
 
-      <!-- 10 · cierre -->
-      <section class="cap c-cierre" data-cap="10" data-titulo="Pruébelo ahora" aria-labelledby="t10">
+      <!-- 10 · el alta, en modo ensayo: la web real dentro de un móvil -->
+      <section class="cap c-ensayo" data-cap="10" data-titulo="El alta" aria-labelledby="t10">
+        <header class="cab a"><p class="kicker">10 · El alta</p><h2 id="t10">Apuntarse: cuatro pasos y listo</h2></header>
+        <div class="rejilla ensayo">
+          <div class="ensayo-texto">
+            <p class="entrada a">Esta es la web de alta de verdad, en <b>modo ensayo</b>: no se guarda nada ni se envía ningún correo. Pruébela aquí o en su móvil.</p>
+            <ol class="ensayo-pasos">
+              <li class="a"><i>1</i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/></svg><b>Su correo</b><span>El del hospital y la casilla de privacidad</span></li>
+              <li class="a"><i>2</i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><b>Su especialidad</b><span>Al menos la mitad del boletín será de ella</span></li>
+              <li class="a"><i>3</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.5l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z"/></svg><b>Sus temas</b><span>Hasta cinco, si quiere; puede saltarlo</span></li>
+              <li class="a"><i>4</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10.5a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.6 8.3 5 5 0 0 0 7 18z"/></svg><b>Su nivel</b><span>Orbayu, Chaparrón o Tormenta. Y el boletín, al momento</span></li>
+            </ol>
+            <div class="ensayo-abajo a">
+              <div class="qr-tarjeta qr-ensayo">
+                <div id="qrEnsayo"></div>
+                <div><b>Pruébelo en su móvil</b><span id="qrEnsayoUrl"></span><small>Modo ensayo: no se guarda nada</small></div>
+              </div>
+              <button type="button" class="btn suave" id="ensayoReiniciar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4.2h4.2"/></svg>Empezar de nuevo</button>
+            </div>
+          </div>
+          <div class="ensayo-movil a">
+            <div class="movil grande sin-isla"><div class="ensayo-pantalla" id="ensayoPantalla"><iframe id="ensayoMarco" title="Web de alta de Nuberu, en modo ensayo"></iframe></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11 · cierre -->
+      <section class="cap c-cierre" data-cap="11" data-titulo="Apúntese" aria-labelledby="t11">
         <div class="cierre-texto">
-          <p class="kicker a">10 · Pruébelo ahora</p>
-          <h2 id="t10" class="a">Al día, <span>sin tormentas.</span></h2>
+          <p class="kicker a">11 · Apúntese</p>
+          <h2 id="t11" class="a">Al día, <span>sin tormentas.</span></h2>
           <p class="entrada a">Escanee el código y dese de alta con su correo del hospital: el primer boletín lo verá al momento.</p>
           <div class="qr-tarjeta a">
             <div id="qr"></div>
@@ -466,8 +492,8 @@
           <p class="firma a"><b>Proyecto Nuberu</b> · {{hospital}} · coded by Highkey Labs</p>
         </div>
         <div class="cierre-nube">
-          <div class="sitio-bocadillo" data-sitio="10"></div>
-          <div class="sitio-nube" data-sitio="10"><svg class="nube-fija" viewBox="22 21 515 445" aria-hidden="true"><path fill="#1084FC" d="{{nube}}"/><rect x="249" y="169" width="123" height="53" rx="26" fill="#fff" transform="rotate(63.3 310 196)"/><rect x="355" y="143" width="123" height="48" rx="24" fill="#fff" transform="rotate(63 416 167)"/></svg></div>
+          <div class="sitio-bocadillo" data-sitio="11"></div>
+          <div class="sitio-nube" data-sitio="11"><svg class="nube-fija" viewBox="22 21 515 445" aria-hidden="true"><path fill="#1084FC" d="{{nube}}"/><rect x="249" y="169" width="123" height="53" rx="26" fill="#fff" transform="rotate(63.3 310 196)"/><rect x="355" y="143" width="123" height="48" rx="24" fill="#fff" transform="rotate(63 416 167)"/></svg></div>
         </div>
       </section>
     </main>

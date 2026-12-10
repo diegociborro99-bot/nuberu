@@ -226,3 +226,19 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
 
   expect(errores, 'errores en la consola').toEqual([]);
 });
+
+// Modo ensayo (?ensayo): la misma web de alta, pero sin tocar la API: ni se guarda ni se envía nada.
+// La ponencia la enseña dentro de un móvil: el servidor tiene que dejar que su propia página la enmarque.
+test('modo ensayo dentro de la ponencia: la web de alta real, sin llamar a la API', async ({ page }, info) => {
+  test.skip(info.project.name !== 'escritorio', 'basta con un tamaño');
+  const api = [];
+  page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/')) api.push(r.url()); });
+  await page.goto('/ponencia#10');
+  const alta = page.frameLocator('#ensayoMarco');
+  await expect(alta.locator('#emailHint')).toContainText('Modo ensayo');
+  await alta.locator('#email').fill('asistente@ejemplo.com');
+  await alta.locator('#consentWrap .box').click();
+  await alta.locator('#p-email button[type=submit]').click();
+  await expect(alta.locator('#app')).toHaveAttribute('data-step', 'spec');
+  expect(api, 'en ensayo no se llama a la API').toEqual([]);
+});

@@ -1,4 +1,4 @@
-// Demo de la ponencia (dist/ponencia.html): los 10 capítulos en todos los tamaños de pantalla, de día y de noche,
+// Demo de la ponencia (dist/ponencia.html): los 11 capítulos en todos los tamaños de pantalla, de día y de noche,
 // sin scroll de página, sin elementos fuera de su capítulo ni solapes con la barra; y lo interactivo, funcionando.
 import { test as base, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 const test = base.extend({ modo: ['dia', { option: true }] });
 const PONENCIA = pathToFileURL(path.resolve('dist/ponencia.html')).href;
 const { ponencia, hospital } = JSON.parse(readFileSync('nuberu.config.json', 'utf8'));
-const CAPITULOS = 10;
+const CAPITULOS = 11;
 
 /** Problemas de maquetación del capítulo visible. En «escena» (proyector) todo cabe sin scroll; en «flujo» (móvil) el capítulo puede bajar, pero nunca de lado. */
 function revisar(page, paso) {
@@ -54,7 +54,7 @@ function revisar(page, paso) {
 
 const capActual = page => page.locator('#deck').getAttribute('data-actual');
 
-test('recorrido de los 10 capítulos, sin desbordes ni errores', async ({ page, modo }) => {
+test('recorrido de los 11 capítulos, sin desbordes ni errores', async ({ page, modo }) => {
   const errores = [];
   page.on('console', m => m.type() === 'error' && errores.push(m.text()));
   page.on('pageerror', e => errores.push(String(e)));
@@ -92,8 +92,10 @@ test.describe('interacción', () => {
     await page.waitForTimeout(500);
     expect(await capActual(page)).toBe('4');
     await page.keyboard.press('End'); await page.waitForTimeout(300);
+    expect(await capActual(page)).toBe('11');
+    await expect(page).toHaveURL(/#11$/);
+    await page.keyboard.press('0'); await page.waitForTimeout(300);
     expect(await capActual(page)).toBe('10');
-    await expect(page).toHaveURL(/#10$/);
     await page.keyboard.press('Home'); await page.waitForTimeout(300);
     expect(await capActual(page)).toBe('1');
     await page.keyboard.press('PageDown'); await page.waitForTimeout(300);
@@ -190,11 +192,53 @@ test.describe('interacción', () => {
     await expect(page.locator('#calcHoras')).toHaveText('6,7 h');
   });
 
-  test('cierre: QR a la web de alta (con ?url= sin conexión) y el hospital', async ({ page }) => {
+  test('el alta en modo ensayo: la web real dentro del móvil, sin guardar nada, y el mando sigue mandando', async ({ page }) => {
+    const errores = [];
+    page.on('pageerror', e => errores.push(String(e)));
+    await page.goto(`${PONENCIA}#9`);
+    await expect(page.locator('#ensayoMarco')).not.toHaveAttribute('src', /./);   // la web de alta no se carga hasta que hace falta
+    await page.click('#sig');
+    expect(await capActual(page)).toBe('10');
+    await expect(page.locator('#ensayoMarco')).toHaveAttribute('src', /index\.html\?ensayo/);
+    // en el móvil queda más abajo: como haría una persona, se baja hasta él (fuera de la vista, Chrome pausa sus animaciones)
+    await page.locator('#ensayoMarco').scrollIntoViewIfNeeded();
+    const alta = page.frameLocator('#ensayoMarco');
+    await expect(alta.locator('#emailHint')).toContainText('Modo ensayo');
+    // en ensayo vale cualquier correo: no se guarda ni se envía nada
+    await alta.locator('#email').fill('asistente@ejemplo.com');
+    await alta.locator('#consentWrap .box').click();
+    await alta.locator('#p-email button[type=submit]').click();
+    await expect(alta.locator('#app')).toHaveAttribute('data-step', 'spec');
+    await alta.locator('#seg button[data-prof=enf]').click();
+    await alta.locator('#q').fill('laborat'); await alta.locator('#q').press('Enter');
+    await expect(alta.locator('#app')).toHaveAttribute('data-step', 'topics');
+    await alta.locator('#toLevel').click();
+    await expect(alta.locator('#app')).toHaveAttribute('data-step', 'level');
+    await alta.locator('#subscribe').click();
+    await expect(alta.locator('#app')).toHaveAttribute('data-step', 'done');
+    await expect(alta.locator('#t-done')).toHaveText('¡Así de fácil!');
+    await expect(alta.locator('#sub-done')).toContainText('no se ha guardado nada');
+    // con el foco dentro de la web de alta, el mando de presentaciones (Av Pág / Re Pág) sigue pasando de capítulo
+    await alta.locator('body').press('PageUp');
+    await expect(page.locator('#deck')).toHaveAttribute('data-actual', '9');
+    await page.click('#sig');
+    // «Empezar de nuevo» vuelve al primer paso, para el siguiente voluntario
+    await page.click('#ensayoReiniciar');
+    await expect(alta.locator('#app')).toHaveAttribute('data-step', 'email');
+    expect(errores).toEqual([]);
+  });
+
+  test('QR del ensayo y QR del cierre a la web de alta (con ?url= sin conexión), y el hospital', async ({ page }) => {
     await page.goto(`${PONENCIA}#10`);
+    await expect(page.locator('#qrEnsayo svg')).toHaveCount(0);
+    await expect(page.locator('#qrEnsayoUrl')).toContainText('dirección web');
+    await page.goto(`${PONENCIA}?url=https://nuberu.ejemplo.org/#10`);
+    await expect(page.locator('#qrEnsayo svg')).toHaveCount(1);
+    await expect(page.locator('#qrEnsayoUrl')).toHaveText('nuberu.ejemplo.org/?ensayo');
+    await page.goto(`${PONENCIA}#11`);
     await expect(page.locator('#qr svg')).toHaveCount(0);
     await expect(page.locator('#qrUrl')).toContainText('dirección web');
-    await page.goto(`${PONENCIA}?url=https://nuberu.ejemplo.org/#10`);
+    await page.goto(`${PONENCIA}?url=https://nuberu.ejemplo.org/#11`);
     await expect(page.locator('#qr svg')).toHaveCount(1);
     await expect(page.locator('#qrUrl')).toHaveText('nuberu.ejemplo.org');
     await expect(page.locator('.cap.on')).toContainText(hospital);

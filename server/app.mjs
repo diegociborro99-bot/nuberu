@@ -149,7 +149,8 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
 
     if (m === 'GET' && (ruta === '/' || ruta === '/index.html')) {
       // los enlaces del correo (?t=…&accion=…) solo abren la página: el cambio lo pide la página con JavaScript
-      return responder(res, 200, pagina(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'" });
+      // solo la puede enmarcar el propio sitio: la ponencia la enseña dentro de un móvil (modo ensayo)
+      return responder(res, 200, pagina(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'self'" });
     }
     if (m === 'GET' && paginaPonencia && ['/ponencia', '/ponencia/', '/ponencia.html'].includes(ruta)) {
       // demo interactiva de la ponencia: estática, no toca la API ni los datos de nadie

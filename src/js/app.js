@@ -2,6 +2,9 @@
    El build la envuelve en una IIFE en modo estricto junto con datos.js y define CONFIG
    a partir de nuberu.config.json. */
 const DOMAINS = CONFIG.dominios;
+// ?ensayo: la misma alta, de principio a fin, pero sin servidor: no se guarda nada ni se envía ningún correo
+// (la ponencia la enseña dentro de un móvil para que el público la pruebe)
+const ENSAYO = new URLSearchParams(location.search).has('ensayo');
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -498,6 +501,7 @@ function finishEdit(msg) { S.edit = null; sincronizar({ prof: S.prof, especialid
 
 /* ---------------- 1 · correo ---------------- */
 const email = $('#email'), field = $('#field'), hint = $('#emailHint'), consent = $('#consent');
+if (ENSAYO) hint.textContent = 'Modo ensayo: no se guarda nada ni se envía ningún correo.';
 const HINT0 = hint.textContent;
 const measureCtx = document.createElement('canvas').getContext('2d');
 email.addEventListener('focus', () => {
@@ -526,7 +530,7 @@ $('#p-email').addEventListener('submit', async e => {
   if (!v) return fail('Introduzca su correo corporativo para continuar.', '¡Necesito tu correo para mandarte las novedades!');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return fail('El formato del correo electrónico no es válido.', 'Mmm… ese correo no me cuadra.');
   const dom = v.split('@')[1];
-  if (!DOMAINS.some(d => dom === d || dom.endsWith('.' + d))) return fail(`Utilice su correo corporativo (…@${DOMAINS[0]}).`, 'Solo puedo escribir a correos del hospital.');
+  if (!ENSAYO && !DOMAINS.some(d => dom === d || dom.endsWith('.' + d))) return fail(`Utilice su correo corporativo (…@${DOMAINS[0]}).`, 'Solo puedo escribir a correos del hospital.');
   // con servidor: si el correo ya está suscrito, le llega un código para entrar en sus preferencias (sin repetir el alta)
   if (ONLINE.activo) {
     const btn = $('#p-email button[type=submit]'); if (btn.disabled) return;
@@ -550,6 +554,8 @@ $$('.overlay').forEach(o => {
   o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-close]')) closeOverlay(o.id); });
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') $$('.overlay.on').forEach(o => closeOverlay(o.id)); });
+// dentro de la ponencia, el mando de presentaciones (Av Pág / Re Pág) sigue pasando de capítulo aunque el foco esté aquí
+if (ENSAYO && window.parent !== window) addEventListener('keydown', e => { if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); parent.postMessage({ nuberu: 'tecla', tecla: e.key }, '*'); } });
 $('#openPrivacy').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openOverlay('privacy'); });
 
 /* ---------------- paginación sin scroll ---------------- */
@@ -737,8 +743,9 @@ function nextMonday() {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function renderDone() {
-  $('#t-done').textContent = ONLINE.activo && !S.confirmada ? '¡Ya casi está!' : 'Suscripción confirmada';
-  $('#sub-done').innerHTML = ONLINE.activo && !S.confirmada
+  $('#t-done').textContent = ENSAYO ? '¡Así de fácil!' : ONLINE.activo && !S.confirmada ? '¡Ya casi está!' : 'Suscripción confirmada';
+  $('#sub-done').innerHTML = ENSAYO ? 'Era un ensayo: no se ha guardado nada ni se enviará ningún correo.'
+    : ONLINE.activo && !S.confirmada
     ? `Confirme <b>${esc(S.email)}</b> con el enlace que le hemos enviado para recibirlo cada lunes.`
     : `Recibirá el boletín en <b>${esc(S.email)}</b> cada lunes a primera hora${ONLINE.activo ? '. El primero, ahora mismo' : ''}.`;
   $('#summary').innerHTML = `<span class="pill s" style="--i:0">${ICON.lock}${esc(S.spec)}</span><span class="pill l" style="--i:1">${LEVELS[S.level].n}</span>` +

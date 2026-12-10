@@ -20,12 +20,12 @@ test('build: genera la página de la alta y la de la ponencia, cada una en su ar
   assert.doesNotMatch(index, /data-cap=/);
 });
 
-test('ponencia: evento, ponente y hospital de nuberu.config.json, y los 10 capítulos', async () => {
+test('ponencia: evento, ponente y hospital de nuberu.config.json, y los 11 capítulos', async () => {
   const { ponencia } = await construir({ silencioso: true });
   assert.ok(centro.ponencia?.evento, 'nuberu.config.json: falta ponencia.evento');
   for (const t of [centro.ponencia.evento, centro.ponencia.ponente, centro.ponencia.cargo, centro.hospital]) assert.ok(ponencia.includes(t), `falta «${t}»`);
   assert.match(ponencia, /<title>Nuberu · Jornada Técnica Pasqal 2026<\/title>/);
-  assert.equal(ponencia.match(/<section class="cap[^"]*" data-cap="/g)?.length, 10);
+  assert.equal(ponencia.match(/<section class="cap[^"]*" data-cap="/g)?.length, 11);
   assert.doesNotMatch(ponencia, /\{\{\w+\}\}/, 'marcadores sin sustituir');
 });
 
@@ -57,6 +57,9 @@ test('servidor: /ponencia sirve la demo de la ponencia; sin ella, 404', async ()
       assert.equal(await r.text(), '<!doctype html><title>Ponencia</title>');
     }
     assert.equal((await fetch(`http://127.0.0.1:${sin.address().port}/ponencia`)).status, 404);
-    assert.equal(await (await fetch(`http://127.0.0.1:${con.address().port}/`)).text(), '<!doctype html><title>Alta</title>', 'la alta sigue en la portada');
+    const alta = await fetch(`http://127.0.0.1:${con.address().port}/`);
+    assert.equal(await alta.text(), '<!doctype html><title>Alta</title>', 'la alta sigue en la portada');
+    // la ponencia enseña la web de alta dentro de un móvil (modo ensayo): solo puede enmarcarla una página del propio sitio
+    assert.match(alta.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   } finally { con.close(); sin.close(); await almacen.guardarYa(); rmSync(dir, { recursive: true, force: true }); }
 });

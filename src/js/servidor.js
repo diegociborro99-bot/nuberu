@@ -47,7 +47,7 @@ function contarVisto(b) {
 
 /** Al arrancar: ¿hay servidor? ¿se llega desde un enlace del correo? Devuelve { accion, b } o null (empezar por el alta). */
 async function conectar() {
-  if (!/^https?:$/.test(location.protocol)) return null;
+  if (ENSAYO || !/^https?:$/.test(location.protocol)) return null;   // en ensayo, como sin servidor: nada se guarda
   try {
     const e = await api('GET', '/api/estado');
     Object.assign(ONLINE, { activo: true, ia: !!e.ia, correo: !!e.correo });

@@ -15,7 +15,6 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 const params = new URLSearchParams(location.search);
 
 const ANCHO = 1440, ALTO = 810, K_MIN = 0.7;          // escenario 16:9; por debajo de K_MIN, maquetación en flujo
-const NUM_CAP = 10;
 const PUBMED_POR_SEG = 1.7e6 / (365 * 86400);          // 1,7 millones de referencias nuevas en 2025
 const HORAS_SEMANA_AP = 627.5 * 12 / 52;                // Alper 2004: 627,5 h al mes para lo relevante en atención primaria
 
@@ -41,6 +40,10 @@ function wx(nivel) {
 
 const deck = $('#deck'), escena = $('#escena'), nube = $('#nube'), bocadillo = $('#bocadillo'), bocadilloTexto = $('#bocadilloTexto');
 const caps = $$('.cap');
+const NUM_CAP = caps.length;
+deck.style.setProperty('--n', String(NUM_CAP));
+// la escena nunca se desplaza: si el foco o un scrollIntoView lo intentan (overflow:hidden se puede desplazar por código), vuelve a su sitio
+deck.addEventListener('scroll', () => { if (deck.scrollLeft || deck.scrollTop) deck.scrollTo(0, 0); });
 let actual = 0, K = 1, MODO = 'escena';
 
 /* ================= tema: día y noche ================= */
@@ -53,6 +56,7 @@ function tema(n) {
   b.innerHTML = n ? ICON.sol : ICON.luna;
   b.setAttribute('aria-pressed', String(n));
   b.setAttribute('aria-label', n ? 'Activar modo día' : 'Activar modo noche');
+  if (marco.getAttribute('src')) marco.src = srcEnsayo();   // la web de alta del capítulo 10, con el mismo tema
   if (n && !$('#cielo').children.length) {
     let h = '';
     for (let i = 0; i < 70; i++) { const s = 1 + Math.random() * 2.2; h += `<i class="estrella" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${s}px;height:${s}px;animation-delay:${-Math.random() * 4}s"></i>`; }
@@ -74,6 +78,7 @@ function medir() {
   }
   deck.dataset.escala = K.toFixed(4);
   colocar(true);
+  ajustarMarco();
 }
 let tRes;
 addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(medir, 80); });
@@ -196,7 +201,8 @@ const LINEAS = {
   7: 'Sin fuente, no hay noticia. Así de sencillo.',
   8: 'Esto es lo que tengo que demostrar. ¡Reto aceptado!',
   9: 'Paso a paso, sin tormentas.',
-  10: '¿Me dejas llegar a tu correo el lunes?',
+  10: '¡Apúntate de mentirijilla! En modo ensayo no guardo nada.',
+  11: '¿Me dejas llegar a tu correo el lunes?',
 };
 const ENTRAR = {}, SALIR = {};
 $('#puntos').innerHTML = caps.map((c, i) => `<button type="button" data-ir="${i + 1}" aria-label="${i + 1}. ${esc(c.dataset.titulo)}" title="${i + 1}. ${esc(c.dataset.titulo)}"><i></i></button>`).join('');
@@ -701,28 +707,58 @@ function verFase(i) {
 $('#fases').addEventListener('click', e => { const b = e.target.closest('[data-fase]'); if (b) { verFase(+b.dataset.fase); saltito(); } });
 verFase(0);
 
-/* ================= 10 · cierre: QR a la web de alta ================= */
+/* ================= 10 · el alta en modo ensayo: la web real, dentro del móvil ================= */
+// con servidor, la web de alta está en la raíz (o en la carpeta, en GitHub Pages); abierta con doble clic, es el index.html de al lado
+const RAIZ = /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/ponencia(\.html)?\/?$/, '') : null;
+const marco = $('#ensayoMarco');
+const srcEnsayo = () => `${RAIZ || 'index.html'}?ensayo&${noche ? 'noche' : 'dia'}`;
+// se pinta a 375 px de ancho, como en un móvil de verdad, y se reduce al hueco de la pantalla del móvil
+function ajustarMarco() {
+  const p = $('#ensayoPantalla'), s = p.clientWidth / 375;
+  if (!s) return;
+  marco.style.height = `${Math.round(p.clientHeight / s)}px`;
+  marco.style.transform = `scale(${s.toFixed(4)})`;
+}
+function cargarEnsayo(deNuevo = false) {
+  if (marco.getAttribute('src') && !deNuevo) return;
+  ajustarMarco();
+  marco.src = srcEnsayo();
+}
+$('#ensayoReiniciar').addEventListener('click', () => { cargarEnsayo(true); saltito(); decir('¡Otra vez! Que pase el siguiente voluntario.'); });
+// con el foco dentro de la web de alta, sus teclas no llegan aquí: el mando de presentaciones (Av Pág / Re Pág) llega por mensaje
+addEventListener('message', e => {
+  if (e.source !== marco.contentWindow || !e.data || e.data.nuberu !== 'tecla') return;
+  if (e.data.tecla === 'PageDown') ir(actual + 1);
+  else if (e.data.tecla === 'PageUp') ir(actual - 1);
+});
+ENTRAR[10] = (prev => () => { prev?.(); requestAnimationFrame(() => cargarEnsayo()); })(ENTRAR[10]);
+SALIR[10] = () => { if (document.activeElement === marco) marco.blur(); };
+
+/* ================= 11 · cierre: QR a la web de alta ================= */
 function urlAlta() {
   const p = params.get('url');
   if (p && /^https?:\/\/[^\s/]+\.[^\s]+/.test(p)) return p;
-  if (/^https?:$/.test(location.protocol)) return `${location.origin}/`;
-  return null;   // abierta con doble clic: sin dirección que enlazar
+  return RAIZ;   // abierta con doble clic, sin ?url=: no hay dirección que enlazar
 }
-function qrSvg(texto) {
+const conEnsayo = u => `${u}${u.includes('?') ? '&' : '?'}ensayo`;
+function qrSvg(texto, etiqueta = 'Código QR de la web de alta') {
   const qr = qrcode(0, 'M'); qr.addData(texto); qr.make();
   const n = qr.getModuleCount(), m = 2, t = n + m * 2;
   const esquina = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
   let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c) && !esquina(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
   const ojo = (x, y) => `<rect x="${x + .5}" y="${y + .5}" width="6" height="6" rx=".4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx=".2" fill="currentColor"/>`;
-  return `<svg viewBox="0 0 ${t} ${t}" role="img" aria-label="Código QR de la web de alta"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="currentColor" shape-rendering="crispEdges"/>${ojo(m, m)}${ojo(m + n - 7, m)}${ojo(m, m + n - 7)}</svg>`;
+  return `<svg viewBox="0 0 ${t} ${t}" role="img" aria-label="${etiqueta}"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="currentColor" shape-rendering="crispEdges"/>${ojo(m, m)}${ojo(m + n - 7, m)}${ojo(m, m + n - 7)}</svg>`;
 }
 (function prepararQR() {
-  const url = urlAlta();
-  if (url) { $('#qr').innerHTML = qrSvg(url); $('#qrUrl').textContent = url.replace(/^https?:\/\//, '').replace(/\/$/, ''); }
-  else $('#qrUrl').textContent = 'El código aparece al abrir la demo desde su dirección web.';
+  const url = urlAlta(), sinUrl = 'El código aparece al abrir la demo desde su dirección web.';
+  const corta = u => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  if (url) {
+    $('#qr').innerHTML = qrSvg(url); $('#qrUrl').textContent = corta(url);
+    $('#qrEnsayo').innerHTML = qrSvg(conEnsayo(url), 'Código QR de la web de alta en modo ensayo'); $('#qrEnsayoUrl').textContent = corta(conEnsayo(url));
+  } else { $('#qrUrl').textContent = sinUrl; $('#qrEnsayoUrl').textContent = sinUrl; }
 })();
-ENTRAR[10] = (prev => () => { prev?.(); setTimeout(() => { if (actual === NUM_CAP) { confeti(); contento(); } }, reduce ? 0 : 750); })(ENTRAR[10]);
+ENTRAR[NUM_CAP] = (prev => () => { prev?.(); setTimeout(() => { if (actual === NUM_CAP) { confeti(); contento(); } }, reduce ? 0 : 750); })(ENTRAR[NUM_CAP]);
 
 /* ================= arranque ================= */
 caps.forEach(c => { $$('.a', c).forEach((el, i) => el.style.setProperty('--i', String(Math.min(i, 8)))); c.inert = true; });

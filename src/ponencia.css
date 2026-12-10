@@ -546,16 +546,39 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .lista-ok li::before{content:'';position:absolute;left:3px;top:.28em;width:7px;height:12px;border:solid var(--green);border-width:0 3px 3px 0;transform:rotate(45deg)}
 .lista-pide li::before{background:var(--orange)}
 
-/* ================= 10 · cierre ================= */
+/* ================= 10 · el alta, en modo ensayo ================= */
+.ensayo{display:grid;grid-template-columns:1fr 360px;gap:56px;height:548px}
+.ensayo-texto{display:flex;flex-direction:column;gap:30px;min-height:0}
+.ensayo-texto .entrada{margin-top:0;max-width:none;font-size:21px}
+.ensayo-pasos{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ensayo-pasos li{position:relative;display:flex;flex-direction:column;gap:6px;padding:22px 18px 18px;border-radius:20px;background:var(--surf);border:1px solid var(--line);box-shadow:0 10px 26px var(--shadow);
+  transition:transform .4s var(--spring),box-shadow .4s}
+.ensayo-pasos li:hover{transform:translateY(-4px);box-shadow:0 18px 36px var(--shadow)}
+.ensayo-pasos i{position:absolute;top:-15px;left:18px;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font:700 15px/32px 'Poppins',sans-serif;text-align:center;font-style:normal;box-shadow:0 6px 14px var(--shadow2)}
+.ensayo-pasos svg{width:40px;height:40px;padding:9px;border-radius:12px;background:var(--sky);fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px}
+.ensayo-pasos b{font:700 19px 'Poppins',sans-serif;color:var(--head)}
+.ensayo-pasos span{font:400 15.5px/1.4 'Inter',sans-serif;color:var(--muted)}
+.ensayo-abajo{display:flex;align-items:center;gap:24px;margin-top:auto}
+.qr-tarjeta.qr-ensayo{margin-top:0}
+.qr-tarjeta small{display:block;margin-top:6px;font:600 15px 'Inter',sans-serif;color:var(--green)}
+#qrEnsayo{width:150px;height:150px}
+.ensayo-movil{display:flex;justify-content:center}
+.c-ensayo .movil.grande{height:548px}
+.movil.sin-isla::before{display:none}
+.ensayo-pantalla{position:relative;height:100%;border-radius:34px;overflow:hidden;background:var(--bg)}
+/* la web de alta se pinta a 375 px de ancho (un móvil real) y se reduce al hueco: medidas en ponencia.js */
+#ensayoMarco{display:block;width:375px;height:100%;border:0;transform-origin:0 0;background:var(--bg)}
+
+/* ================= 11 · cierre ================= */
 .c-cierre{display:grid;grid-template-columns:1fr 560px;align-items:center;gap:20px}
 .c-cierre h2{font-size:72px;line-height:1.02;margin:8px 0 16px}
 .c-cierre .entrada{margin-top:0}
 .qr-tarjeta{display:flex;align-items:center;gap:22px;margin-top:24px;padding:16px 26px 16px 16px;border-radius:24px;background:var(--surf);border:1px solid var(--line);box-shadow:0 16px 40px var(--shadow);width:max-content;max-width:100%}
-#qr{width:170px;height:170px;border-radius:14px;background:#fff;color:#0A2A5E;display:grid;place-items:center;flex:none;padding:4px}
-#qr svg{width:100%;height:100%}
-#qr:empty{background:var(--surf2);border:2px dashed var(--line2)}
+#qr,#qrEnsayo{width:170px;height:170px;border-radius:14px;background:#fff;color:#0A2A5E;display:grid;place-items:center;flex:none;padding:4px}
+#qr svg,#qrEnsayo svg{width:100%;height:100%}
+#qr:empty,#qrEnsayo:empty{background:var(--surf2);border:2px dashed var(--line2)}
 .qr-tarjeta b{display:block;font:700 24px 'Poppins',sans-serif;color:var(--head)}
-#qrUrl{display:block;font:600 18px 'Inter',sans-serif;color:var(--blue-t);margin-top:4px;max-width:420px}
+#qrUrl,#qrEnsayoUrl{display:block;font:600 18px 'Inter',sans-serif;color:var(--blue-t);margin-top:4px;max-width:420px}
 .preguntas{margin-top:28px;font:700 44px 'Poppins',sans-serif;color:var(--head)}
 .firma{margin-top:10px;font:400 16px 'Inter',sans-serif;color:var(--faint)}
 .firma b{color:var(--muted)}
@@ -575,7 +598,9 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 [data-modo="flujo"] #barra .sitio-bocadillo{display:none}
 [data-modo="flujo"] #controles{margin-left:auto;gap:4px}
 [data-modo="flujo"] .flecha{width:42px;height:42px}
-[data-modo="flujo"] #puntos button{width:21px}
+/* los puntos se estrechan para que la barra quepa entera hasta en 360 px, sean cuantos sean los capítulos (--n, desde ponencia.js) */
+[data-modo="flujo"] #puntos button{width:min(21px,calc((100vw - 184px) / var(--n,11)))}
+[data-modo="flujo"] #puntos button[aria-current="step"] i{width:16px}
 [data-modo="flujo"] #cuenta{display:none}
 [data-modo="flujo"] #bocadillo{display:none}
 [data-modo="flujo"] #aviso{bottom:78px}
@@ -641,6 +666,13 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 [data-modo="flujo"] .fase{flex:none;height:auto}
 [data-modo="flujo"] .fase-detalle ul,[data-modo="flujo"] .lista-ok ul,[data-modo="flujo"] .lista-pide ul{grid-template-columns:1fr}
 [data-modo="flujo"] .fase-detalle li,[data-modo="flujo"] .lista-ok li,[data-modo="flujo"] .lista-pide li{font-size:15.5px}
+[data-modo="flujo"] .ensayo-pasos{grid-template-columns:1fr 1fr;gap:22px 10px;margin-top:8px}
+[data-modo="flujo"] .ensayo-pasos li{padding:20px 14px 14px}
+[data-modo="flujo"] .ensayo-pasos b{font-size:17px}
+[data-modo="flujo"] .ensayo-pasos span{font-size:14.5px}
+[data-modo="flujo"] .ensayo-texto{gap:16px}
+[data-modo="flujo"] .ensayo-abajo{flex-direction:column;align-items:stretch;gap:14px;margin-top:0}
+[data-modo="flujo"] .c-ensayo .movil.grande{height:600px}
 [data-modo="flujo"] .c-cierre h2{font-size:40px}
 [data-modo="flujo"] .qr-tarjeta{width:auto;flex-direction:column;align-items:flex-start;padding:16px}
 [data-modo="flujo"] .preguntas{font-size:30px;margin-top:18px}
