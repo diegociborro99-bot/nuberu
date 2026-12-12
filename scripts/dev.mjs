@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Servidor de desarrollo: construye la interfaz, la sirve en http://localhost:5173 (la demo de la ponencia, en /ponencia)
+// Servidor de desarrollo: construye la interfaz y la sirve en http://localhost:5173 (la demo de la ponencia; la web de alta, en /alta)
 // y la reconstruye al guardar cualquier archivo de src/ o la configuración.
 // Para abrirla desde el móvil en la misma red: HOST=0.0.0.0 npm run dev
 import http from 'node:http';
@@ -25,8 +25,11 @@ watch(path.join(ROOT, 'src'), { recursive: true }, reconstruir);
 watch(path.join(ROOT, 'nuberu.config.json'), reconstruir);
 
 http.createServer((req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const html = pathname === '/' || pathname === '/index.html' ? paginas.index : ['/ponencia', '/ponencia/', '/ponencia.html'].includes(pathname) ? paginas.ponencia : null;
+  // como el servidor: con la demo de la ponencia, la portada es la demo y la web de alta está en /alta (los ?t= y ?ensayo, al alta)
+  const { pathname, search, searchParams } = new URL(req.url, 'http://localhost');
+  const portada = pathname === '/' || pathname === '/index.html';
+  if (portada && paginas.ponencia && ['t', 'accion', 'ensayo'].some(k => searchParams.has(k))) { res.writeHead(302, { location: `/alta${search}` }); return res.end(); }
+  const html = portada ? paginas.ponencia || paginas.index : ['/alta', '/alta/', '/alta.html'].includes(pathname) ? paginas.index : ['/ponencia', '/ponencia/', '/ponencia.html'].includes(pathname) ? paginas.ponencia : null;
   if (html) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     res.end(html);
@@ -34,4 +37,4 @@ http.createServer((req, res) => {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('No encontrado');
   }
-}).listen(PORT, HOST, () => console.log(`Nuberu en http://${HOST}:${PORT} · ponencia en http://${HOST}:${PORT}/ponencia · Ctrl+C para salir`));
+}).listen(PORT, HOST, () => console.log(`Nuberu en http://${HOST}:${PORT} (la demo de la ponencia; el alta, en /alta) · Ctrl+C para salir`));

@@ -147,12 +147,18 @@ export function crearApp({ config, almacen, ia, agenda = null, crearBoletin, env
   async function rutear(req, res) {
     const url = new URL(req.url, 'http://x'), ruta = url.pathname, m = req.method;
 
-    if (m === 'GET' && (ruta === '/' || ruta === '/index.html')) {
+    // con la demo de la ponencia, la portada es la demo (sin pedir correo) y la web de alta está en /alta;
+    // los enlaces del correo (?t=…, también los ya enviados) y el ensayo (?ensayo) siguen llegando a la portada: al alta
+    const portada = ruta === '/' || ruta === '/index.html';
+    if (m === 'GET' && portada && paginaPonencia && ['t', 'accion', 'ensayo'].some(k => url.searchParams.has(k))) {
+      return responder(res, 302, '', { location: `/alta${url.search}` });
+    }
+    if (m === 'GET' && (portada && !paginaPonencia || ['/alta', '/alta/', '/alta.html'].includes(ruta))) {
       // los enlaces del correo (?t=…&accion=…) solo abren la página: el cambio lo pide la página con JavaScript
       // solo la puede enmarcar el propio sitio: la ponencia la enseña dentro de un móvil (modo ensayo)
       return responder(res, 200, pagina(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'self'" });
     }
-    if (m === 'GET' && paginaPonencia && ['/ponencia', '/ponencia/', '/ponencia.html'].includes(ruta)) {
+    if (m === 'GET' && paginaPonencia && (portada || ['/ponencia', '/ponencia/', '/ponencia.html'].includes(ruta))) {
       // demo interactiva de la ponencia: estática, no toca la API ni los datos de nadie
       return responder(res, 200, paginaPonencia(), { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "frame-ancestors 'none'" });
     }

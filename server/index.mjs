@@ -75,7 +75,7 @@ if (config.adminCorta) console.warn('Aviso: NUBERU_ADMIN_CONTRASENA tiene menos 
 const servidor = http.createServer(app).listen(config.puerto, config.host, () => {
   console.log(`Nuberu en http://${config.host}:${config.puerto}${pruebas ? ' · MODO PRUEBAS' : ''}`);
   console.log(`  IA: ${ia?.modelos ? `sí (ligero ${ia.modelos.ligero} · intermedio ${ia.modelos.intermedio} · potente ${ia.modelos.potente})` : ia ? 'simulada' : 'no (plan B: textos de las fuentes sin resumir)'} · correo: ${config.resendKey && !pruebas ? `Resend (${config.remitente})` : `buzón local en ${path.join(config.dataDir, 'correos')}`}`);
-  if (ponencia) console.log(`  demo de la ponencia: http://${config.host}:${config.puerto}/ponencia`);
+  if (ponencia) console.log(`  portada: la demo de la ponencia · web de alta: http://${config.host}:${config.puerto}/alta`);
   console.log(`  enlaces: ${config.urlPublica || 'según la dirección de cada petición (defina NUBERU_URL en producción)'} · datos: ${config.dataDir}`);
   console.log(`  envío de los lunes: ${semanalActivo && config.urlPublica ? `sí (preparación a las ${config.semanal.horaPreparar}:00, envío a las ${config.semanal.horaEnvio}:00, hora de Madrid)` : 'no'} · panel de gasto: ${config.admin ? `/admin (usuario ${config.admin.usuario})` : 'no (defina NUBERU_ADMIN_CONTRASENA)'}`);
 });

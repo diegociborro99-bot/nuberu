@@ -723,11 +723,9 @@ $('#fases').addEventListener('click', e => { const b = e.target.closest('[data-f
 verFase(0);
 
 /* ================= 10 · el alta en modo ensayo: la web real, dentro del móvil ================= */
-// dónde está la web de alta: con el servidor, en la raíz (esta demo está en /ponencia); publicada en GitHub Pages,
-// en alta.html (CONFIG.alta), porque la portada es esta demo; abierta con doble clic, la de al lado (null: sin dirección web)
-const ALTA = !/^https?:$/.test(location.protocol) ? null
-  : CONFIG.alta ? new URL(CONFIG.alta, location.href).href
-  : location.origin + location.pathname.replace(/ponencia(\.html)?\/?$/, '');
+// dónde está la web de alta: con el servidor, en /alta (la portada es esta demo); publicada en GitHub Pages, en alta.html,
+// junto a esta demo (CONFIG.alta); abierta con doble clic, el archivo de al lado (null: sin dirección web)
+const ALTA = /^https?:$/.test(location.protocol) ? new URL(CONFIG.alta || '/alta', location.href).href : null;
 const marco = $('#ensayoMarco');
 const srcEnsayo = () => `${ALTA || CONFIG.alta || 'index.html'}?ensayo&${noche ? 'noche' : 'dia'}`;
 // se pinta a 375 px de ancho, como en un móvil de verdad, y se reduce al hueco de la pantalla del móvil

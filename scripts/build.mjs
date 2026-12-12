@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Genera dos páginas autocontenidas, con las fuentes, los estilos, la mascota, la librería del QR y el código en línea.
 // Las dos funcionan sin conexión:
-//   dist/index.html     la web de alta (la que sirve el servidor en /)
-//   dist/ponencia.html  la demo interactiva para la ponencia (en /ponencia)
+//   dist/index.html     la web de alta (la que sirve el servidor en /alta)
+//   dist/ponencia.html  la demo interactiva para la ponencia (la portada del servidor, y también /ponencia)
 // Con --pages (lo que se publica en GitHub Pages, sin servidor), la portada es la demo:
 //   dist/index.html y dist/ponencia.html  la demo de la ponencia
 //   dist/alta.html                        la web de alta

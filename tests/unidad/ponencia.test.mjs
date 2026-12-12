@@ -74,7 +74,7 @@ test('ponencia: autocontenida (sin conexión), con las fuentes, el QR y los cat�
   assert.match(ponencia, /Laboratorio clínico/);   // catálogo de especialidades (datos.js)
 });
 
-test('servidor: /ponencia sirve la demo de la ponencia; sin ella, 404', async () => {
+test('servidor: con la demo de la ponencia, la portada es la demo y la web de alta está en /alta; sin ella, como siempre', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'nuberu-ponencia-'));
   const config = leerConfig({ DATA_DIR: dir });
   const almacen = crearAlmacen(path.join(dir, 'nuberu.json'));
@@ -91,9 +91,32 @@ test('servidor: /ponencia sirve la demo de la ponencia; sin ella, 404', async ()
       assert.equal(await r.text(), '<!doctype html><title>Ponencia</title>');
     }
     assert.equal((await fetch(`http://127.0.0.1:${sin.address().port}/ponencia`)).status, 404);
-    const alta = await fetch(`http://127.0.0.1:${con.address().port}/`);
-    assert.equal(await alta.text(), '<!doctype html><title>Alta</title>', 'la alta sigue en la portada');
-    // la ponencia enseña la web de alta dentro de un móvil (modo ensayo): solo puede enmarcarla una página del propio sitio
-    assert.match(alta.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+    const pedirA = (s, ruta) => fetch(`http://127.0.0.1:${s.address().port}${ruta}`, { redirect: 'manual' });
+    // con la demo, la portada es la demo (sin pedir correo); ?dia y ?noche son de las dos páginas
+    for (const ruta of ['/', '/index.html', '/?noche']) {
+      const r = await pedirA(con, ruta);
+      assert.equal(r.status, 200, ruta);
+      assert.equal(await r.text(), '<!doctype html><title>Ponencia</title>', ruta);
+      assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    }
+    // la web de alta, en /alta; la ponencia la enseña dentro de un móvil (modo ensayo): solo puede enmarcarla el propio sitio
+    for (const ruta of ['/alta', '/alta/', '/alta.html', '/alta?ensayo&dia']) {
+      const r = await pedirA(con, ruta);
+      assert.equal(r.status, 200, ruta);
+      assert.equal(await r.text(), '<!doctype html><title>Alta</title>', ruta);
+      assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+    }
+    // los enlaces de los correos (ya enviados o nuevos) y del ensayo van a la portada con ?t= o ?ensayo: siguen llevando al alta
+    for (const q of ['?t=abc&accion=baja', '?t=abc', '?ensayo&dia']) {
+      const r = await pedirA(con, `/${q}`);
+      assert.equal(r.status, 302, q);
+      assert.equal(r.headers.get('location'), `/alta${q}`);
+    }
+    // sin la demo, como siempre: la web de alta en la portada (y también en /alta)
+    for (const ruta of ['/', '/?t=abc&accion=baja', '/alta']) {
+      const r = await pedirA(sin, ruta);
+      assert.equal(r.status, 200, ruta);
+      assert.equal(await r.text(), '<!doctype html><title>Alta</title>', ruta);
+    }
   } finally { con.close(); sin.close(); await almacen.guardarYa(); rmSync(dir, { recursive: true, force: true }); }
 });

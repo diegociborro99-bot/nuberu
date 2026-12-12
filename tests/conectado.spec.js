@@ -33,7 +33,7 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
     expect.soft(await revisar(page, paso), `maquetación: ${paso}`).toEqual([]);
   };
 
-  await page.goto('/?dia'); await esperar(1500);
+  await page.goto('/alta?dia'); await esperar(1500);
   await page.fill('#email', correo); await page.click('#consentWrap .box');
   await page.click('#p-email button[type=submit]'); await esperar(1300);
   await page.click('#seg button[data-prof=enf]'); await esperar(400);
@@ -130,7 +130,7 @@ test('demo conectada de principio a fin', async ({ page, request }, info) => {
 
   await test.step('el cartel apunta a la dirección pública, sin ?dia ni ?noche', async () => {
     await page.click('#openPoster'); await esperar(600);
-    await expect(page.locator('#pUrl')).toHaveValue(new URL('/', page.url()).href);
+    await expect(page.locator('#pUrl')).toHaveValue(new URL('/alta', page.url()).href);
     await page.keyboard.press('Escape'); await esperar(400);
   });
 
@@ -233,7 +233,12 @@ test('modo ensayo dentro de la ponencia: la web de alta real, sin llamar a la AP
   test.skip(info.project.name !== 'escritorio', 'basta con un tamaño');
   const api = [];
   page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/')) api.push(r.url()); });
+  // la portada es la demo de la ponencia: sin pedir ningún correo
+  await page.goto('/');
+  await expect(page.locator('.cap.on')).toHaveAttribute('data-cap', '1');
   await page.goto('/ponencia#10');
+  await expect(page.locator('#ensayoMarco')).toHaveAttribute('src', /\/alta\?ensayo&dia$/);
+  await expect(page.locator('#qrUrl')).toHaveText(/\/alta$/);   // el QR del cierre, al alta real
   const alta = page.frameLocator('#ensayoMarco');
   await expect(alta.locator('#emailHint')).toContainText('Modo ensayo');
   await alta.locator('#email').fill('asistente@ejemplo.com');

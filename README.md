@@ -29,7 +29,7 @@ npm install
 npm run demo
 ```
 
-Abre http://localhost:3000. `npm run demo` es el **modo pruebas**: usa fuentes de muestra e IA simulada, sin red ni claves. Los correos se guardan en `datos/correos/` para abrirlos en el navegador.
+Abre http://localhost:3000 (la demo de la ponencia) o http://localhost:3000/alta (la web de alta). `npm run demo` es el **modo pruebas**: usa fuentes de muestra e IA simulada, sin red ni claves. Los correos se guardan en `datos/correos/` para abrirlos en el navegador.
 
 Para probar con fuentes reales, IA y correo, crea un archivo `.env` (no se sube al repositorio) con las variables de la tabla de abajo y arranca así:
 
@@ -43,14 +43,14 @@ Para trabajar solo en la interfaz, sin servidor: `npm run dev` (http://localhost
 
 ## Demo de la ponencia
 
-Para la **Jornada Técnica Pasqal 2026** hay una demo interactiva de qué será Nuberu y qué se espera de él, en **/ponencia** (http://localhost:3000/ponencia con `npm run demo`, o la misma ruta en la web publicada). La web de alta sigue en `/`, para que el público se apunte en directo con el QR del último capítulo.
+Para la **Jornada Técnica Pasqal 2026** hay una demo interactiva de qué será Nuberu y qué se espera de él, y es la **portada** del sitio (http://localhost:3000 con `npm run demo`; también en `/ponencia`). La web de alta está en **`/alta`**, para que el público se apunte en directo con el QR del último capítulo. Los enlaces de los correos (`/?t=…`, también los ya enviados) y `/?ensayo` siguen llevando a la web de alta: el servidor los redirige a `/alta`. Sin el bloque `ponencia` en la configuración, la portada vuelve a ser la web de alta.
 
 Son once capítulos que se pasan como diapositivas: portada, el problema (un contador de PubMed en directo y cuántas horas haría falta leer), qué es Nuberu, **pruébelo** (un simulador de especialidad, temas, regla del 50 % y nivel, con el boletín cambiando en un móvil), cómo funciona (el motor paso a paso, con quién hace cada paso: el código o qué gama de IA), **el boletín** (la edición de ejemplo de Marta, enfermera de UCI, con sus fuentes reales enlazadas a PubMed y al DOI, la misma noticia en los tres niveles y una pregunta relámpago), **fuentes y garantías** (las cinco familias del catálogo y las comprobaciones de cada noticia), qué se espera (indicadores del piloto y una calculadora de coste y horas de revisión), el plan por fases, **el alta** (la web de alta de verdad dentro de un móvil, en modo ensayo, para recorrerla en directo, y un QR para que el público la pruebe en su teléfono) y el cierre con el QR del alta real.
 
 - **Proyector o portátil**: un escenario de 16:9 que se escala solo, sin scroll. **Móvil**: cada capítulo baja con su scroll.
 - **Teclado y mandos de presentación**: → / ← (o Av Pág / Re Pág, o espacio) para avanzar y retroceder, Inicio y Fin, los números 1–9 y 0 (el 10) para saltar a un capítulo, **F** pantalla completa y **N** modo noche. Av Pág / Re Pág mandan siempre, aunque el foco esté en un control; con el teclado dentro de un grupo de opciones (niveles, pestañas), las flechas eligen la opción vecina. En el móvil y en la tableta, deslizar a los lados. Cada capítulo tiene su dirección (`/ponencia#6`).
 - **Parámetros**: `?noche` o `?dia` fuerzan el tema; `?url=https://…` fija la dirección de los QR (por defecto, la de la propia web).
-- **Modo ensayo** (`/?ensayo`): la misma web de alta, de principio a fin, pero sin servidor: no se guarda nada ni se envía ningún correo, y vale cualquier correo. Es lo que se ve en el móvil del capítulo «El alta» y a donde lleva su QR. Con el foco dentro de ese móvil, el mando de presentaciones (Av Pág / Re Pág) sigue pasando de capítulo, cambiar a día o noche no borra lo que lleve hecho el voluntario, y «Empezar de nuevo» vuelve al primer paso para el siguiente voluntario. Por eso la web de alta se deja enmarcar solo desde el propio sitio (`frame-ancestors 'self'`).
+- **Modo ensayo** (`/alta?ensayo`): la misma web de alta, de principio a fin, pero sin servidor: no se guarda nada ni se envía ningún correo, y vale cualquier correo. Es lo que se ve en el móvil del capítulo «El alta» y a donde lleva su QR. Con el foco dentro de ese móvil, el mando de presentaciones (Av Pág / Re Pág) sigue pasando de capítulo, cambiar a día o noche no borra lo que lleve hecho el voluntario, y «Empezar de nuevo» vuelve al primer paso para el siguiente voluntario. Por eso la web de alta se deja enmarcar solo desde el propio sitio (`frame-ancestors 'self'`).
 - **Sin conexión**: `dist/ponencia.html` funciona con doble clic, con las fuentes y los catálogos dentro; el móvil del alta usa el `dist/index.html` de al lado. Abierta así, los QR solo aparecen si se le pasa `?url=`.
 - El evento, el ponente y su cargo se cambian en `nuberu.config.json` (ver [Configuración del centro](#configuración-del-centro)). Los enlaces de prensa del boletín de ejemplo no se abren: son una muestra.
 
@@ -183,7 +183,7 @@ Los datos del centro están en `nuberu.config.json`:
 | `hospital` | Nombre que aparece en el pie del cartel y del correo |
 | `dominios` | Dominios de correo admitidos; el primero se muestra como ejemplo en el campo de correo |
 | `dpd` | Correo del Delegado de Protección de Datos, en la hoja de protección de datos |
-| `ponencia.evento` | Nombre del evento en la demo de la ponencia (portada, cabecera y título de la pestaña). Sin el bloque `ponencia`, no se genera la demo y `/ponencia` da 404 |
+| `ponencia.evento` | Nombre del evento en la demo de la ponencia (portada, cabecera y título de la pestaña). Sin el bloque `ponencia`, no se genera la demo: la portada es la web de alta y `/ponencia` da 404 |
 | `ponencia.ponente`, `ponencia.cargo` | Quién presenta y su cargo; solo salen en la portada de la ponencia (opcionales) |
 
 ## Pruebas
